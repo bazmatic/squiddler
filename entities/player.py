@@ -10,6 +10,10 @@ ANY_CONTROLLER = -1     # a player whose ship every connected controller flies (
 PLAYER_2_COLOR = (255, 170, 60)
 PLAYER_2_PALETTE = ((255, 220, 160), (230, 110, 30), PLAYER_2_COLOR)   # nose, rear, glow
 
+# A person's turn eases in, so a tap aims finely and a held key still swings round
+TURN_START_FRACTION = 1.5 / 7.0     # of the ship's turn rate, on the first frame of a turn
+TURN_RAMP_FRAMES = 18               # the frame of a held turn that reaches the full rate
+
 
 class Player:
     """One player in a level. `driver` is anything with decide(game) -> ShipCommand (the Campaign Hunter, in Demo) and
@@ -30,6 +34,15 @@ class Player:
         self.dropped_out = False    # ran out of power: out until the next level
         self.through = False        # went through the portal: out of play, power frozen
         self.final_power: Optional[float] = None   # the power it took through the portal
+        self.turn_direction = 0     # which way a person is turning: -1, 1 or 0
+        self.turn_frames = 0        # how many frames that turn has been held
+
+    def ease_turn(self, direction: int) -> float:
+        """This frame's share of the ship's turn rate for a turn held in `direction`; releasing or reversing restarts it."""
+        self.turn_frames = self.turn_frames + 1 if direction and direction == self.turn_direction else 0
+        self.turn_direction = direction
+        progress = min(1.0, self.turn_frames / (TURN_RAMP_FRAMES - 1))
+        return TURN_START_FRACTION + (1.0 - TURN_START_FRACTION) * progress ** 2
 
     @property
     def flying(self) -> bool:

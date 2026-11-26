@@ -105,14 +105,14 @@ class RotatingThrusterShip(GameEntity, Collidable, Drawable):
     def friction(self) -> float:
         return config.SHIP_FRICTION
 
-    def rotate_left(self) -> None:
-        """Rotate ship counter-clockwise."""
-        self.angle -= self.current_rotation_speed
+    def rotate_left(self, scale: float = 1.0) -> None:
+        """Rotate ship counter-clockwise by `scale` of its turn rate."""
+        self.angle -= self.current_rotation_speed * scale
         self.angle = normalize_angle(self.angle)
     
-    def rotate_right(self) -> None:
-        """Rotate ship clockwise."""
-        self.angle += self.current_rotation_speed
+    def rotate_right(self, scale: float = 1.0) -> None:
+        """Rotate ship clockwise by `scale` of its turn rate."""
+        self.angle += self.current_rotation_speed * scale
         self.angle = normalize_angle(self.angle)
 
     @property
