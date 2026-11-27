@@ -111,15 +111,16 @@ class ReplaysPlayer(Trait):
         recorder = c.recorder
         commands = recorder.get_replay_commands() if recorder is not None else []
         if commands and recorder.get_command_count() >= config.REPLAY_ENEMY_WINDOW_SIZE:
-            command = commands[c.replay_index % len(commands)]
+            index = c.replay_index % len(commands)
+            command = commands[index]
             c.replay_index = (c.replay_index + 1) % len(commands)
             if command == CommandType.NO_ACTION:
                 if target is not None:
                     controls.heading = get_angle_to_point(c.get_pos(), target)
             elif command == CommandType.ROTATE_LEFT:
-                controls.turn = -1.0
+                controls.turn = -recorder.get_turn_share(index)
             elif command == CommandType.ROTATE_RIGHT:
-                controls.turn = 1.0
+                controls.turn = recorder.get_turn_share(index)
             elif command == CommandType.APPLY_THRUST:
                 controls.thrust = True
         if target is not None and distance(c.get_pos(), target) <= c.gun_range:

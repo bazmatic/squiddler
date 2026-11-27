@@ -39,12 +39,13 @@ class CommandRecorder:
         """
         self.window_size = window_size if window_size is not None else config.REPLAY_ENEMY_WINDOW_SIZE
         self.commands: deque = deque(maxlen=self.window_size)
+        self.turn_shares: deque = deque(maxlen=self.window_size)    # beside each command
     
     def start_recording(self) -> None:
         """Start recording (clear existing commands)."""
-        self.commands.clear()
+        self.clear()
     
-    def record_command(self, command_type: CommandType) -> None:
+    def record_command(self, command_type: CommandType, turn_share: float = 1.0) -> None:
         """Record a command.
         
         The deque automatically maintains the window size by removing
@@ -52,8 +53,14 @@ class CommandRecorder:
         
         Args:
             command_type: The type of command to record.
+            turn_share: For a rotation, the share of the ship's turn rate it used.
         """
         self.commands.append(command_type)
+        self.turn_shares.append(turn_share)
+    
+    def get_turn_share(self, index: int) -> float:
+        """The share of the turn rate recorded with the command at `index` in the window."""
+        return self.turn_shares[index]
     
     def get_replay_commands(self) -> List[CommandType]:
         """Get all commands in the window.
@@ -74,6 +81,7 @@ class CommandRecorder:
     def clear(self) -> None:
         """Clear all recorded commands."""
         self.commands.clear()
+        self.turn_shares.clear()
 
 
 class RecorderRotation:

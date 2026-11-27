@@ -16,8 +16,19 @@ from entities.command_recorder import CommandRecorder, CommandType
 from entities.projectile import Projectile
 from entities.squid import Squid
 from tests.creature_parts import encounter, target, world
+from tests.test_campaign_demo import make_game  # noqa: F401  (fixture)
 
 POS = (400.0, 300.0)
+
+
+def held(*keys):
+    """What pygame.key.get_pressed answers while these keys are down."""
+    pressed = set(keys)
+
+    class Keys:
+        def __getitem__(self, key):
+            return key in pressed
+    return lambda: Keys()
 
 
 def recorder(command=None):
@@ -143,3 +154,26 @@ def test_a_dead_squiddler_copies_for_its_portrait():
     screen = pygame.Surface((800, 600), pygame.SRCALPHA)
     portrait.draw_death(screen)
     assert pygame.mask.from_surface(screen, 1).count() > 0
+
+
+@pytest.mark.parametrize('ease_frames', [0, 17, 40])
+def test_a_squiddler_turns_as_far_as_the_player_did(make_game, monkeypatch, ease_frames):
+    monkeypatch.setattr(config, 'TURN_EASE_FRAMES', ease_frames, raising=False)
+    game = make_game(autoplay=False)
+    game.state = config.STATE_PLAYING
+    game.start_level()
+    game.level_start_time -= 10      # past the opening moment when input is ignored
+    player = game.players[0]
+    player.recorder.start_recording()
+    start = player.ship.angle
+    for _ in range(config.REPLAY_ENEMY_WINDOW_SIZE // 5):     # short taps, filling the window with turns
+        for key, frames in ((pygame.K_RIGHT, 4), (pygame.K_LEFT, 1)):
+            monkeypatch.setattr(pygame.key, 'get_pressed', held(key))
+            for _ in range(frames):
+                game.update(1.0)
+    turned = player.ship.angle - start
+
+    squid = squiddler(player.recorder, angle=0.0)
+    run(squid, config.REPLAY_ENEMY_WINDOW_SIZE)
+
+    assert (squid.angle - turned + 180) % 360 - 180 == pytest.approx(0.0, abs=1e-6)

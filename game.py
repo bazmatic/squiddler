@@ -1240,7 +1240,7 @@ class Game:
             if cmd == CommandType.ACTIVATE_SHIELD:
                 continue
             self._execute_ship_command(player.ship, cmd, turn_scale)
-            player.recorder.record_command(cmd)
+            player.recorder.record_command(cmd, turn_scale)
         
         if fire_pressed:
             current_time = self.clock_ms()

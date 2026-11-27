@@ -35,6 +35,12 @@ class ShipSettings:
 
 
 @dataclass
+class ControlsSettings:
+    # Frames a person must hold a turn to reach the ship's full turn rate: higher aims finer, 0 turns at full rate
+    turnEaseFrames: int = 17
+
+
+@dataclass
 class HunterShipSettings:
     rotationSpeed: float = 5.0
     thrustForce: float = 0.15
@@ -468,6 +474,7 @@ class Settings:
     starAnimation: StarAnimationSettings
     ui: UISettings
     game: GameSettings
+    controls: ControlsSettings = field(default_factory=ControlsSettings)
     hunterShip: HunterShipSettings = field(default_factory=HunterShipSettings)
     autoplay: AutoplaySettings = field(default_factory=AutoplaySettings)
     obstacles: ObstacleSettings = field(default_factory=ObstacleSettings)
@@ -622,6 +629,7 @@ def load_settings() -> Settings:
             fonts=fonts
         ),
         game=GameSettings(**raw["game"]),
+        controls=ControlsSettings(**raw.get("controls", {})),
         hunterShip=HunterShipSettings(**raw.get("hunterShip", {})),
         autoplay=AutoplaySettings(**raw.get("autoplay", {})),
         obstacles=ObstacleSettings(**raw.get("obstacles", {})),
@@ -663,6 +671,7 @@ SHIP_ROTATION_SPEED = SETTINGS.ship.rotationSpeed
 SHIP_THRUST_FORCE = SETTINGS.ship.thrustForce
 SHIP_FRICTION = SETTINGS.ship.friction
 SHIP_MAX_SPEED = SETTINGS.ship.maxSpeed
+TURN_EASE_FRAMES = SETTINGS.controls.turnEaseFrames
 COLLISION_RESTITUTION = SETTINGS.ship.collisionRestitution
 
 INITIAL_FUEL = SETTINGS.resources.initialFuel
