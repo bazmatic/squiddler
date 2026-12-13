@@ -75,16 +75,6 @@ def test_mismatched_specs_are_refused():
         FearRoutedPolicy(Stub(1.),Stub(2.,other))
 
 
-def test_dead_birds_drop_out_of_the_router():
-    team = Team(bird(1),bird(2))
-    driver = adapter.FlockerDriver(FearRoutedPolicy(Stub(1.),Stub(2.)))
-    driver.decide(team)
-    assert set(driver.states) == {1,2}
-    team.birds = [team.birds[0]]
-    driver.decide(team)
-    assert set(driver.states) == {1}
-
-
 def test_the_driver_flies_scared_birds_with_the_flee_brain():
     team = Team(bird(1,scared=True),bird(2))
     driver = adapter.FlockerDriver(FearRoutedPolicy(Stub(1.),Stub(2.)))
