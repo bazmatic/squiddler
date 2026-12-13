@@ -4,6 +4,7 @@ import zipfile
 import numpy as np
 from hunter.senses import RAYS
 from learning.adapters.jelly import rays, relative
+from learning.fear_router import FearState
 from learning.policy import PolicySpec, RecurrentPolicy
 from creatures.flocker_team import Intent, clamp, muzzle, offset, visible
 from learning.flocker_aim import intercept_point
@@ -164,8 +165,10 @@ class FlockerDriver:
         for c in members:
             i = c.agent_id
             rng = self.rngs.setdefault(i, np.random.default_rng(np.random.SeedSequence([self.seed,i])))
-            action, self.states[i] = self.policy.choose(batch[i][0], self.states.get(i,self.policy.initial_state()),
-                                                       batch[i][1], self.greedy, rng)
+            state = self.states.get(i,self.policy.initial_state())
+            if isinstance(state,FearState):
+                state.scared = bool(c.scared)
+            action, self.states[i] = self.policy.choose(batch[i][0], state, batch[i][1], self.greedy, rng)
             intents[i] = intention(action, c.flocker_perched)
         team.commit(intents)
 
