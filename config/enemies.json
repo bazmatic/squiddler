@@ -219,7 +219,16 @@
       "takesHits": {
         "hitPoints": 1
       },
-      "dropsPickup": {}
+      "dropsPickup": {},
+      "feelsFear": {
+        "radius": 300,
+        "jolt": 0.8,
+        "spread": 0.6,
+        "calmSeconds": 6.0,
+        "dangerSlowdown": 0.4,
+        "scaredAt": 0.5,
+        "calmAt": 0.2
+      }
     }
   },
   "flighthouse": {

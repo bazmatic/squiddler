@@ -7,7 +7,7 @@ from entities.inchworm import InchwormBody
 from creatures.traits.sea_snake import SeaSnakes, StingsShip
 from entities.sea_snake import SeaSnakeBody
 from creatures.trait import Trait
-from creatures.traits import brains, burst_fire, combat, crowd, energy, flock, growth, lighthouse, neural_jelly, piloted, propulsion, rooted, spawning, wallcrawl
+from creatures.traits import brains, burst_fire, combat, crowd, energy, fear, flock, growth, lighthouse, neural_jelly, piloted, propulsion, rooted, spawning, wallcrawl
 from creatures.traits.flocker_flight import FlockerFlight
 from entities.wallcrawler import WallcrawlerBody
 from entities.anemone import AnemoneBody
@@ -29,7 +29,7 @@ TRAITS: Dict[str, Type[Trait]] = {trait.NAME: trait for trait in (
     spawning.SplitsOnDeath, spawning.LaysEggs,
     growth.Grows, growth.Hatches,
     rooted.Anchored, rooted.PullsShip, rooted.FlingsShip,
-    flock.Flocks, flock.Tweets, FlockerFlight,
+    flock.Flocks, flock.Tweets, FlockerFlight, fear.FeelsFear,
     lighthouse.Scans, lighthouse.LaunchesFlock,
     piloted.Pilot, burst_fire.BurstFire, energy.Energy,
     wallcrawl.WallCrawls, Inchworms, SeaSnakes, StingsShip,
