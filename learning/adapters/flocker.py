@@ -156,21 +156,25 @@ class FlockerDriver:
         self.states, self.rngs = {}, {}
 
     def decide(self, team):
+        actions = self.actions(team)
+        team.commit({c.agent_id: intention(actions[c.agent_id], c.flocker_perched) for c in team.members()})
+
+    def actions(self, team):
+        """{bird: the policy's action} for every live member, each bird's memory advanced one decision."""
         members = team.members()
         batch = {c.agent_id: observe(team,c) for c in members}
         live = set(batch)
         self.states = {i:s for i,s in self.states.items() if i in live}
         self.rngs = {i:r for i,r in self.rngs.items() if i in live}
-        intents = {}
+        actions = {}
         for c in members:
             i = c.agent_id
             rng = self.rngs.setdefault(i, np.random.default_rng(np.random.SeedSequence([self.seed,i])))
             state = self.states.get(i,self.policy.initial_state())
             if isinstance(state,FearState):
                 state.scared = bool(c.scared)
-            action, self.states[i] = self.policy.choose(batch[i][0], state, batch[i][1], self.greedy, rng)
-            intents[i] = intention(action, c.flocker_perched)
-        team.commit(intents)
+            actions[i], self.states[i] = self.policy.choose(batch[i][0], state, batch[i][1], self.greedy, rng)
+        return actions
 
 
 def load_transfer_policy(path):

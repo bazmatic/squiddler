@@ -74,8 +74,10 @@ class FlockerEnvironment:
     adapter = sys.modules[__name__]
 
     def __init__(self, horizon=60., arenas=None, scripted=False, muted=False, rewards=None,
-                 opponent=None, legacy=False, flocker_radius=None, flocker_propulsion=None,opponent_controller='neural'):
+                 opponent=None, legacy=False, flocker_radius=None, flocker_propulsion=None,opponent_controller='neural',
+                 fear=False):
         self.horizon, self.arenas = horizon, arenas
+        self.fear = fear    # birds feel fear only in flee training (learning.adapters.flocker_flee_scenario)
         self.scripted, self.muted, self.legacy = scripted, muted, legacy
         self.rewards = flocker_rewards.validate(rewards or {})
         self.flocker_propulsion = flocker_propulsion
@@ -281,8 +283,12 @@ class FlockerEnvironment:
             from creatures.traits.propulsion import Thrusters
             c.traits = tuple(Thrusters.from_params(propulsion) if t.NAME=='thrusters' else t for t in c.traits)
             c.kind = replace(c.kind,traits=tuple((n,propulsion if n=='thrusters' else p) for n,p in c.kind.traits))
-            from creatures.trait import Trait
-            c.after_frame_traits = tuple(t for t in c.traits if type(t).on_after_frame is not Trait.on_after_frame)
+        if not self.fear:
+            # Hunt training keeps its curriculum: a shot bird scares nobody.
+            c.traits = tuple(t for t in c.traits if t.NAME!='feelsFear')
+            c.kind = replace(c.kind,traits=tuple((n,p) for n,p in c.kind.traits if n!='feelsFear'))
+        from creatures.trait import Trait
+        c.after_frame_traits = tuple(t for t in c.traits if type(t).on_after_frame is not Trait.on_after_frame)
         return c
 
     def free_cell(self, distance):
