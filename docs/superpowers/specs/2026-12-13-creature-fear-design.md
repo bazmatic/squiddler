@@ -41,7 +41,7 @@ the first creature with a flee policy.
 - **Contagion**: each frame, a bird scared above `threshold` lifts the fear of same-kind neighbours within `radius`
   toward a fraction (`spread`) of its own. Fear only ever spreads downhill, so it can't feed itself into a loop.
 - **Fading**: fear always drains, so a bird is never scared indefinitely. Out of danger, it drains to 0 over
-  `calm_seconds`, about 6 s. In danger, which means a hostile can see it or a hostile shot is on course to pass close
+  `calm_seconds` (7.5 s), so a fully scared bird is calm again in about 6 s. In danger, which means a hostile can see it or a hostile shot is on course to pass close
   (`learning/flocker_threat.danger`), it drains more slowly (`danger_slowdown`), so even under a determined chase a
   bird calms within about 15 s and turns to fight. A new jolt (another kill nearby) tops it up again. (You chose this.)
 - **Scared** is a flag with two thresholds (hysteresis), so a bird hovering near one threshold doesn't flicker

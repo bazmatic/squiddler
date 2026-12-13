@@ -1,16 +1,15 @@
 """Fear: a shot Flocker frightens the birds near it, the fright spreads and drains away."""
 import creatures
+import enemy_kinds
 from creatures.traits.fear import FeelsFear
 from entities.projectile import Projectile
 from tests.creature_parts import encounter, target, world
 
-FEAR = dict(radius=300., jolt=.8, spread=.6, calmSeconds=6., dangerSlowdown=.4, scaredAt=.5, calmAt=.2)
+FEAR = dict(enemy_kinds.kind('flocker').traits)['feelsFear']    # the shipped numbers
 
 
 def bird(pos):
-    c = creatures.build('flocker', pos)
-    c.traits = tuple(t for t in c.traits if not isinstance(t, FeelsFear)) + (FeelsFear(**FEAR),)
-    return c
+    return creatures.build('flocker', pos)
 
 
 def kill(enc, victim):
@@ -29,13 +28,25 @@ def test_killing_a_flocker_scares_near_neighbours_only():
 
 
 def test_fear_spreads_to_birds_beyond_the_shot():
-    dead, near, far = bird((1000., 500.)), bird((1200., 500.)), bird((1450., 500.))
+    dead, near, far = bird((1000., 500.)), bird((1080., 500.)), bird((1330., 500.))
+    assert 330 > FEAR['radius']
     enc = encounter(dead, near, far)
     enc.step(1.)
     kill(enc, dead)
     enc.step(1.)
+    assert far.scared is True
+
+
+def test_a_bird_launched_this_frame_is_not_scared_until_it_has_spawned():
+    dead = bird((1000., 500.))
+    enc = encounter(dead)
     enc.step(1.)
-    assert 0 < far.fear < near.fear
+    newcomer = bird((1050., 500.))      # on the roster, its spawn hooks not run yet
+    enc.roster.add(newcomer)
+    kill(enc, dead)
+    assert not newcomer.has_spawned
+    enc.step(1.)
+    assert newcomer.scared is False
 
 
 def test_a_bird_out_of_danger_calms_within_ten_seconds():
@@ -57,10 +68,10 @@ def test_a_chased_bird_still_calms():
     enc = encounter(c, world_=world(ship=ship))
     enc.step(1.)
     c.fear = 1.
-    for _ in range(300):
+    for _ in range(5*60):
         enc.step(1.)
     assert c.scared is True
-    for _ in range(600):
+    for _ in range(11*60):        # 16 s in all: about 15 s to calm in danger, and a margin
         enc.step(1.)
     assert c.scared is False
 

@@ -222,9 +222,9 @@
       "dropsPickup": {},
       "feelsFear": {
         "radius": 300,
-        "jolt": 0.8,
+        "jolt": 1.0,
         "spread": 0.6,
-        "calmSeconds": 6.0,
+        "calmSeconds": 7.5,
         "dangerSlowdown": 0.4,
         "scaredAt": 0.5,
         "calmAt": 0.2

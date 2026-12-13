@@ -33,7 +33,7 @@ The brain in the game passed most of its exams but not all of them. Its flocking
 
 ## Fear and fleeing
 
-Flockers have a `feelsFear` trait (`creatures/traits/fear.py`, set in `config/enemies.json`). When one is shot, every Flocker within 300 px is jolted, and a frightened bird passes some of its fear on to the birds near it. Fear always drains: in about 6 seconds out of danger, and about 15 while an enemy is in sight or a shot is about to hit. A bird is scared from fear 0.5 and calm again below 0.2. A scared bird pales and folds its fins.
+Flockers have a `feelsFear` trait (`creatures/traits/fear.py`, set in `config/enemies.json`). When one is shot, every Flocker within 300 px is jolted (fear 1 at the shot, 0.5 at the edge), and a frightened bird passes 0.6 of its fear on to the birds within 300 px of it, so a bird near a badly frightened one is scared too. Fear always drains, over 7.5 seconds: a fully scared bird is calm in about 6 seconds out of danger, and about 15 while an enemy is in sight or a shot is about to hit. A bird is scared from fear 0.5 and calm again below 0.2. A scared bird pales and folds its fins.
 
 Scared birds are flown by a second brain, `assets/neural/flocker_flee.npz`, when one is present (override with `FLOCKER_FLEE_POLICY`). `learning/fear_router.py` runs both networks on every decision and uses the flee brain's action, with firing masked off, for scared birds. Without the file, scared birds keep hunting as before.
 
