@@ -7,7 +7,7 @@ every bird every decision, so a bird is scared with a warm memory. Its action is
 may not fire; every calm bird is flown by the frozen hunt brain, whose memory of every bird keeps up each decision so
 a bird handed back hunts with a warm memory. A calm bird's row is present but has every head disabled (its masks
 carry `flees` False), so PPO scores nothing there and it earns nothing; a handover is never an ending. The hunter
-cannot die: episodes run to the horizon, and survival has to come from fleeing. The policy keeps the hunt brain's
+is indestructible: episodes run to the horizon, and survival has to come from fleeing. The policy keeps the hunt brain's
 SPEC, so it starts from it and the game's fear router can swap between the two (learning.fear_router).
 
 A scared bird is paid for opening distance from the nearest live hostile (fear.foes, seen or not) by its own flight
@@ -44,7 +44,6 @@ from learning.flocker_flee_rewards import TABLE
 INITIAL_STAGE = 1
 IMITATION_HEADS = ()
 HUNT_BRAIN = Path(__file__).resolve().parents[2]/'assets/neural/flocker.npz'
-HUNTER_HEALTH = 10**9      # the opponent cannot die
 # The trained flee policy is compared with the hunt brain flying the scared birds too: fleeing against not fleeing.
 EVALUATION_MODES = ('trained', 'scripted')
 _EVENTS = tuple(dict.fromkeys(flocker_rewards.TABLE.events+TABLE.events))
@@ -87,9 +86,13 @@ class FleeEnvironment(FlockerEnvironment):
         self.hunt_policy = load_policy(self.hunt)
 
     def reset(self, seed, level=11, team_size=4, **rest):
-        rest = dict(rest, stage=6, hunter_health=HUNTER_HEALTH)
+        rest = dict(rest, stage=6)
         rest.setdefault('compact_group', True)      # a flock starts together, so the shot scares its neighbours
         super().reset(seed, level=level, team_size=team_size, **rest)
+        # The opponent cannot die, through the energy trait's own invulnerability; its health stays as the hunt task's,
+        # because its pilot reads it (an out-of-range value freezes the ship).
+        for ship in self.ships:
+            ship.indestructible = True
         self.driver = FlockerDriver(self.hunt_policy)
         # spells: {scared bird: Spell}; opening: (pixels opened, frames measured) of the spells that have ended
         self.ever_scared, self.scared_deaths, self.spells, self.break_times = set(), set(), {}, []
@@ -223,9 +226,9 @@ def metadata(args):
         del rules[practice]
     import enemy_kinds
     # Flee training builds the whole kind, fear and all.
-    return dict(rules, flee_scenario_version=4, creature=asdict(enemy_kinds.kind('flocker')),
+    return dict(rules, flee_scenario_version=5, creature=asdict(enemy_kinds.kind('flocker')),
                 rewards=flocker_flee_rewards.from_args(args),
-                hunter_health=HUNTER_HEALTH,
+                opponent_indestructible=True,
                 hunt_sha256=hashlib.sha256(HUNT_BRAIN.read_bytes()).hexdigest())
 
 

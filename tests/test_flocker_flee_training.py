@@ -115,6 +115,32 @@ def test_the_opponent_survives_the_episode(flee):
     assert all(ship.active for ship in env.ships)
 
 
+@pytest.mark.parametrize('seed', (300, 302))
+def test_the_opponent_flies_in_flee_trials(seed):
+    """The hunter must not be frozen (an out-of-range health reading froze its pilot): it moves on most decisions."""
+    from learning.adapters.crawler_scenario import TRAIN_LEVELS
+    from learning.adapters.flocker import load_policy
+    from learning.adapters.flocker_flee_scenario import FleeEnvironment, HUNT_BRAIN
+    policy = load_policy(str(HUNT_BRAIN))
+    env = FleeEnvironment(horizon=10.)
+    try:
+        snapshot = env.reset(seed, level=TRAIN_LEVELS[0], team_size=6)
+        ship, last, states, still, total = env.ships[0], env.ships[0].get_pos(), {}, 0, 0
+        done = False
+        while not done:
+            actions = {}
+            for i, x in snapshot.observations.items():
+                actions[i], states[i] = policy.choose(x, states.get(i, policy.initial_state()), snapshot.masks[i], True, None)
+            result = env.step(actions)
+            here = ship.get_pos()
+            still += math.dist(here, last) < 1.
+            last, total = here, total+1
+            snapshot, done = result.snapshot, result.terminated or result.truncated
+        assert total and still/total < .5
+    finally:
+        env.close()
+
+
 def test_calm_birds_earn_nothing(flee):
     env, snapshot = flee
     snapshot = scare(env, snapshot)

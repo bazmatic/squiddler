@@ -174,7 +174,7 @@ mode: the learner drives only scared birds, the frozen hunt brain drives calm on
     - Plus `validate`, `from_args`, `from_manifest`, `recovered_settings`, mirroring `learning/flocker_rewards.py`.
   - `class FleeEnvironment(FlockerEnvironment)` with `__init__(..., hunt=None)`, where `hunt` is the path to the
     frozen hunt brain (default `assets/neural/flocker.npz`). It always constructs with `fear=True`.
-    - `reset(seed, level, team_size, **rest)` always uses stage 6 (full hunter) with `hunter_health=10**9`, so the
+    - `reset(seed, level, team_size, **rest)` always uses stage 6 (full hunter) with the hunter indestructible (normal health), so the
       opponent can't die and episodes run to the horizon. After building, it kills one random bird through the hit
       path (`c.emit('hit', enc)`, then `enc.kill(c)`), so the flock is scared through the trait itself.
     - `snapshot()` lists only **scared** birds, and their masks have `fire` = `[True, False]`.
