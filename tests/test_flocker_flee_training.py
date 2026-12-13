@@ -1,4 +1,5 @@
 """The flocker_flee task: scared birds are the learner's agents, calm ones fly the shipped hunt brain."""
+import math
 import os
 from types import SimpleNamespace
 
@@ -31,19 +32,69 @@ def learning(env, snapshot):
     return {i for i, x in snapshot.observations.items() if any(adapter.enabled(x, idle(), snapshot.masks[i]))}
 
 
-def test_a_flee_episode_opens_with_a_scared_flock(flee):
+def shoot_dead(env, victim):
+    """The hunter's shot kills `victim`, as one of its rounds would."""
+    from entities.projectile import Projectile
+    assert env.enc.shoot(Projectile(victim.get_pos(), 0., source='hunter'))
+    assert not victim.active
+
+
+def scare(env, snapshot):
+    """A bird is shot dead and the fear trait scares its neighbours; the snapshot after that."""
+    shoot_dead(env, env.team.members()[0])
+    result = env.step({i: idle() for i in snapshot.observations})
+    assert any(c.scared for c in env.team.members())
+    return result.snapshot
+
+
+def test_a_flee_episode_opens_calm_until_the_hunter_kills_a_bird(flee):
     env, snapshot = flee
     live = {c.agent_id for c in env.team.members()}
-    assert any(c.scared for c in env.team.members())
-    calm = env.team.members()[0]
-    calm.fear, calm.scared = 0., False
-    snapshot = env.snapshot()
+    assert len(live) == 4 and not any(c.scared for c in env.team.members())
     assert set(snapshot.observations) == live        # every bird is seen, so its memory is warm when it is scared
+    assert learning(env, snapshot) == set()
+    snapshot = scare(env, snapshot)
+    assert set(snapshot.observations) == {c.agent_id for c in env.team.members()}
     assert learning(env, snapshot) == {c.agent_id for c in env.team.members() if c.scared}
+
+
+def _opening_paid(direction):
+    """What a scared bird earns, on the opening reward alone, for one decision flown `direction` (+1 away from the
+    hunter, -1 towards it) at 1.5 px a frame."""
+    from learning.adapters.flocker_flee_scenario import FleeEnvironment
+    from learning.flocker_flee_rewards import DEFAULTS
+    env = FleeEnvironment(horizon=HORIZON, rewards={n: (v if n == 'opening_reward' else 0.) for n, v in DEFAULTS.items()})
+    try:
+        snapshot = env.reset(301, level=11, team_size=4)
+        bird = env.team.members()[0]
+        bird.fear, bird.scared = 1., True
+        hunter = env.ships[0]
+        dx, dy = bird.x-hunter.x, bird.y-hunter.y
+        norm = math.hypot(dx, dy)
+        step = direction*1.5/norm
+        start, frame = bird.get_pos(), [0]
+        original = env.enc.step
+
+        def flown(dt):
+            original(dt)
+            frame[0] += 1
+            bird.x, bird.y = start[0]+dx*step*frame[0], start[1]+dy*step*frame[0]
+        env.enc.step = flown
+        result = env.step({i: idle() for i in snapshot.observations})
+        assert bird.active
+        return result.agent_rewards.get(bird.agent_id, 0)
+    finally:
+        env.close()
+
+
+def test_a_scared_bird_is_paid_for_getting_away_from_the_hunter():
+    assert _opening_paid(+1) > 0
+    assert _opening_paid(-1) < 0
 
 
 def test_scared_birds_may_not_fire(flee):
     env, snapshot = flee
+    snapshot = scare(env, snapshot)
     while True:
         for masks in snapshot.masks.values():
             assert list(masks['fire']) == [True, False]
@@ -66,6 +117,7 @@ def test_the_opponent_survives_the_episode(flee):
 
 def test_calm_birds_earn_nothing(flee):
     env, snapshot = flee
+    snapshot = scare(env, snapshot)
     calm = env.team.members()[-1]
     while True:
         calm.fear, calm.scared = 0., False      # its neighbours' fear would spread back to it
@@ -80,6 +132,7 @@ def test_calm_birds_earn_nothing(flee):
 
 def test_only_a_death_while_scared_counts_against_fleeing(flee):
     env, snapshot = flee
+    snapshot = scare(env, snapshot)
     first, second = [c for c in env.team.members() if c.scared][:2]
     for c in env.team.members():
         c.fear, c.scared = 0., False
@@ -96,7 +149,7 @@ def test_the_baseline_flies_scared_birds_with_the_hunt_brain_holding_fire():
     from learning.adapters.flocker_flee_scenario import FIRE, FleeEnvironment
     env = FleeEnvironment(horizon=HORIZON, scripted=True)
     try:
-        snapshot = env.reset(301, level=11, team_size=4)
+        snapshot = scare(env, env.reset(301, level=11, team_size=4))
         while True:
             scared = {i for i, m in snapshot.masks.items() if m['flees'][0]}
             result = env.step({})

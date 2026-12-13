@@ -28,16 +28,17 @@ def startle(c, enc) -> None:
             other.fear = min(1., max(other.fear, own.jolt * (1 - .5 * d / own.radius)))
 
 
+def foes(c, enc) -> list:
+    """Every live hostile of `c`: the player's ship, the hunter and the creatures of the other side."""
+    found = [enc.world.ship, enc.world.hunter]
+    found += [o for o in enc.creatures() if o.active and o.allegiance != c.allegiance]
+    return [foe for foe in found if foe is not None and getattr(foe, 'active', True)]
+
+
 def in_sight(c, enc) -> bool:
     """Whether the player's ship, the hunter or a creature of the other side is near and not behind a wall."""
-    foes = [enc.world.ship, enc.world.hunter]
-    foes += [o for o in enc.creatures() if o.active and o.allegiance != c.allegiance]
-    for foe in foes:
-        if foe is None or not getattr(foe, 'active', True):
-            continue
-        if math.dist(c.get_pos(), foe.get_pos()) <= SIGHT and not wall_between(c.get_pos(), foe.get_pos(), enc.world.maze):
-            return True
-    return False
+    return any(math.dist(c.get_pos(), foe.get_pos()) <= SIGHT
+               and not wall_between(c.get_pos(), foe.get_pos(), enc.world.maze) for foe in foes(c, enc))
 
 
 def in_danger(c, enc) -> bool:

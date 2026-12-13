@@ -1,8 +1,8 @@
 """Flee training for Flockers: real-game teams against the full-strength neural hunter, where a scared bird is the
 learner's and a calm one flies the shipped hunt brain.
 
-An episode opens with one bird shot dead, so its neighbours are scared through the fear trait itself. The learner
-sees every live bird from the start and keeps a memory of each, as the game's fear router runs the flee brain on
+An episode opens with a calm flock hunting: fear comes only from the hunter's own shots, through the fear trait, as it
+does mid-fight in the game. The learner sees every live bird from the start and keeps a memory of each, as the game's fear router runs the flee brain on
 every bird every decision, so a bird is scared with a warm memory. Its action is used only for scared birds, which
 may not fire; every calm bird is flown by the frozen hunt brain, whose memory of every bird keeps up each decision so
 a bird handed back hunts with a warm memory. A calm bird's row is present but has every head disabled (its masks
@@ -10,9 +10,15 @@ carry `flees` False), so PPO scores nothing there and it earns nothing; a handov
 cannot die: episodes run to the horizon, and survival has to come from fleeing. The policy keeps the hunt brain's
 SPEC, so it starts from it and the game's fear router can swap between the two (learning.fear_router).
 
+A scared bird is paid for opening distance from the nearest live hostile (fear.foes, seen or not) by its own flight
+in each decision: the hostile is held where it was when the decision began, as the hunt task's closing_pixels holds
+its target.
+
 Flee measures: scared_survival is 1 - (birds that died while scared / birds ever scared), so a death after calming is
-not the flee policy's; seconds_to_break_sight is, over spells of fear that did not end in death, how long a scared
-bird took to get out of every hostile's sight (the whole spell, if it never did).
+not the flee policy's; opening_speed is, per spell of fear, the pixels a second the bird opened from the nearest
+hostile by its own flight over the spell's first 3 seconds (or all of it, if shorter); seconds_to_break_sight is,
+over spells of fear that did not end in death, how long a scared bird took to get out of every hostile's sight (the
+whole spell, if it never did).
 
 This module is also the task's replay hooks module (open_environment)."""
 from collections import Counter, defaultdict
@@ -26,7 +32,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from creatures.flocker_team import DECISION_FRAMES
-from creatures.traits.fear import in_sight
+from creatures.traits.fear import foes, in_sight
 from learning.adapters import flocker_scenario
 from learning.adapters.crawler_scenario import TRAIN_LEVELS, HOLDOUT_LEVELS
 from learning.adapters import flocker
@@ -43,6 +49,18 @@ HUNTER_HEALTH = 10**9      # the opponent cannot die
 EVALUATION_MODES = ('trained', 'scripted')
 _EVENTS = tuple(dict.fromkeys(flocker_rewards.TABLE.events+TABLE.events))
 FIRE = [name for name, _ in flocker.HEADS].index('fire')
+OPENING_CLAMP = 20.        # pixels a decision, either way, as the hunt task's closing_pixels
+OPENING_FRAMES = 180       # a spell's opening speed is measured over its first 3 seconds
+
+
+def nearest_foe(c, enc):
+    """Where the nearest live hostile of `c` is, or None."""
+    return min((f.get_pos() for f in foes(c, enc)), key=lambda p: math.dist(c.get_pos(), p), default=None)
+
+
+def opened(c, start, foe):
+    """How far `c` has got from `foe` (held where it was) since it was at `start`; negative if it closed in."""
+    return math.dist(c.get_pos(), foe)-math.dist(start, foe)
 
 
 def enabled(x, action, masks):
@@ -73,18 +91,10 @@ class FleeEnvironment(FlockerEnvironment):
         rest.setdefault('compact_group', True)      # a flock starts together, so the shot scares its neighbours
         super().reset(seed, level=level, team_size=team_size, **rest)
         self.driver = FlockerDriver(self.hunt_policy)
-        # spells: {scared bird: [frame its fear began, seconds it took to break sight or None]}
+        # spells: {scared bird: Spell}; opening_speeds: px/s of the spells that have ended
         self.ever_scared, self.scared_deaths, self.spells, self.break_times = set(), set(), {}, []
-        self.acting = set()
-        victim = self.rng.choice(self.team.members())
-        victim.emit('hit', self.enc)
-        self.enc.kill(victim)
-        live = self.team.members()
-        # The fear trait turns the jolt into scared birds now, with no time passing.
-        fear = next(t for t in live[0].traits if t.NAME == 'feelsFear')
-        fear.on_crowd(live, self.enc, 0.)
-        self.living = {c.agent_id for c in live}
-        self.track_fear()
+        self.opening_speeds = []
+        self.acting, self.opening_from = set(), {}
         return self.snapshot()
 
     def snapshot(self):
@@ -100,6 +110,12 @@ class FleeEnvironment(FlockerEnvironment):
         if self.finished:
             raise RuntimeError('step after episode ended')
         self.acting = {c.agent_id for c in self.team.members() if c.scared}
+        # Each scared bird's start and its nearest hostile's, held for the decision (see paid).
+        self.opening_from = {}
+        for c in self.team.members():
+            foe = nearest_foe(c, self.enc) if c.agent_id in self.acting else None
+            if foe is not None:
+                self.opening_from[c.agent_id] = (c.get_pos(), foe)
         joint = self.driver.actions(self.team)        # every bird's hunt memory keeps up
         for i in self.acting:
             if self.baseline:
@@ -119,31 +135,38 @@ class FleeEnvironment(FlockerEnvironment):
             if i not in live:
                 # Died while scared: a flee failure, and its spell has no time to break sight.
                 self.scared_deaths.add(i)
-                del self.spells[i]
+                self.end_spell(i)
         for c in members:
             i = c.agent_id
             if c.scared and i not in self.spells:
-                self.spells[i] = [self.frames, None]
+                self.spells[i] = Spell(self.frames)
                 self.ever_scared.add(i)
             elif not c.scared and i in self.spells:
                 self.break_times.append(self.spell_seconds(i))
-                del self.spells[i]
+                self.end_spell(i)
+
+    def end_spell(self, i):
+        speed = self.spells.pop(i).opening_speed()
+        if speed is not None:
+            self.opening_speeds.append(speed)
 
     def spell_seconds(self, i):
         """How long spell `i` took to break sight; one that never did counts for as long as it has lasted."""
-        start, broke = self.spells[i]
-        return (self.frames-start)/60 if broke is None else broke
+        spell = self.spells[i]
+        return (self.frames-spell.start)/60 if spell.broke is None else spell.broke
 
     def sample_motion(self, events, approaches=None):
         super().sample_motion(events, approaches)
         self.track_fear()
         for c in self.team.members():
             i = c.agent_id
+            if i in self.spells:
+                self.spells[i].measure(c, self.enc)
             if c.scared and not in_sight(c, self.enc):
                 events[i]['unseen_decisions'] += 1/DECISION_FRAMES
                 spell = self.spells[i]
-                if spell[1] is None:
-                    spell[1] = (self.frames-spell[0])/60
+                if spell.broke is None:
+                    spell.broke = (self.frames-spell.start)/60
 
     @staticmethod
     def event_rows(birds=()):
@@ -151,14 +174,44 @@ class FleeEnvironment(FlockerEnvironment):
         return defaultdict(row, {i: row() for i in birds})
 
     def paid(self, events, approaches=None):
-        """{scared bird: what its decision's events pay on the flee table}; a calm bird is paid nothing."""
+        """{scared bird: what its decision's events pay on the flee table}; a calm bird is paid nothing. Called as the
+        decision ends, it first counts how far each scared bird got from the hostile held where it was."""
+        live = {c.agent_id: c for c in self.team.members()}
+        for i, (start, foe) in self.opening_from.items():
+            if i in live:
+                events[i]['opening_pixels'] += max(-OPENING_CLAMP, min(OPENING_CLAMP, opened(live[i], start, foe)))
+        self.opening_from = {}
         ids = [i for i in events if i in self.acting]
         paid = TABLE.pay([{e: events[i][e] for e in TABLE.events} for i in ids], self.flee_rewards)
         return Counter(dict(zip(ids, map(float, paid))))
 
     def events(self):
         return dict(super().events(), ever_scared=len(self.ever_scared), scared_deaths=len(self.scared_deaths),
-                    break_sight_times=self.break_times+[self.spell_seconds(i) for i in self.spells])
+                    break_sight_times=self.break_times+[self.spell_seconds(i) for i in self.spells],
+                    opening_speeds=self.opening_speeds+[v for v in (s.opening_speed() for s in self.spells.values())
+                                                        if v is not None])
+
+
+class Spell:
+    """One bird's spell of fear: when it began, when (seconds in) it first broke sight, and the pixels it opened from
+    the nearest hostile by its own flight, frame by frame, over its first OPENING_FRAMES."""
+
+    def __init__(self, start):
+        self.start, self.broke = start, None
+        self.opened, self.frames, self.last = 0., 0, None
+
+    def measure(self, c, enc):
+        if self.frames >= OPENING_FRAMES:
+            return
+        if self.last is not None:
+            self.opened += opened(c, *self.last)
+            self.frames += 1
+        foe = nearest_foe(c, enc)
+        self.last = None if foe is None else (c.get_pos(), foe)
+
+    def opening_speed(self):
+        """Pixels a second opened over the frames measured; None if none were."""
+        return self.opened*60/self.frames if self.frames else None
 
 
 def environment(**options):
@@ -175,7 +228,7 @@ def metadata(args):
         del rules[practice]
     import enemy_kinds
     # Flee training builds the whole kind, fear and all.
-    return dict(rules, flee_scenario_version=2, creature=asdict(enemy_kinds.kind('flocker')),
+    return dict(rules, flee_scenario_version=3, creature=asdict(enemy_kinds.kind('flocker')),
                 rewards=flocker_flee_rewards.from_args(args),
                 hunter_health=HUNTER_HEALTH,
                 hunt_sha256=hashlib.sha256(HUNT_BRAIN.read_bytes()).hexdigest())
@@ -204,16 +257,24 @@ def _break_seconds(row):
     return float(np.mean(times)) if times else 0.
 
 
+def _opening_speed(row):
+    speeds = row.get('opening_speeds', [])
+    return float(np.mean(speeds)) if speeds else 0.
+
+
 def metrics(rows):
     times = [t for r in rows for t in r.get('break_sight_times', [])]
+    speeds = [v for r in rows for v in r.get('opening_speeds', [])]
     return dict(episodes=len(rows), seconds=sum(r.get('seconds', 0) for r in rows),
                 scared_survival=1-sum(r.get('scared_deaths', 0) for r in rows)/max(1, sum(r.get('ever_scared', 0) for r in rows)),
+                opening_speed=float(np.mean(speeds)) if speeds else 0.,
                 seconds_to_break_sight=float(np.mean(times)) if times else 0.,
                 survival_fraction=float(np.mean([r.get('survival_fraction', 0) for r in rows])) if rows else 0.)
 
 
 def selection_score(summary):
-    return summary['scared_survival']-.02*summary['seconds_to_break_sight']
+    """Escaping, not outlasting the clock: surviving fear, and how fast a scared bird gets away."""
+    return summary['scared_survival']+.01*summary['opening_speed']
 
 
 def promote(stage, summary):
@@ -222,7 +283,8 @@ def promote(stage, summary):
 
 def compare(a, b):
     result = {}
-    for key, measure in (('scared_survival', _survival), ('seconds_to_break_sight', _break_seconds)):
+    for key, measure in (('scared_survival', _survival), ('opening_speed', _opening_speed),
+                         ('seconds_to_break_sight', _break_seconds)):
         values = np.array([measure(x)-measure(y) for x, y in zip(a['episodes'], b['episodes'])])
         samples = (np.random.default_rng(0).choice(values, (2000, len(values)), replace=True).mean(axis=1)
                    if len(values) else np.zeros(1))

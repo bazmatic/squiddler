@@ -70,11 +70,14 @@ the first creature with a flee policy.
 - There is a new task key, `flocker_flee`, in `learning/tasks.py`, which reuses `FlockerEnvironment` in flee mode with
   its own metrics, selection score and lessons (my call: a separate task keeps the hunt curriculum and its dashboard
   untouched).
-- **Episodes**: real-game Flocker teams against the existing stage-6 neural hunter opponent. At the start a bird is
-  killed (or fear is set) so that the flock is scared through the fear trait itself. The flee policy drives every
-  scared bird. Calm birds are driven by the frozen shipped hunt policy, so the flee policy learns inside the real
+- **Episodes**: real-game Flocker teams against the existing stage-6 neural hunter opponent. An episode starts with
+  the flock calm and hunting; fear comes only from the hunter's own shots, through the fear trait, as it arrives
+  mid-fight in the game (an earlier version opened with a bird killed, which started a scared, hidden flock and taught
+  it to stay still). The flee policy drives every scared bird. Calm birds are driven by the frozen shipped hunt policy, so the flee policy learns inside the real
   switching.
-- **Rewards** (in the flee task's own reward table): `escape_reward` for each decision a scared bird spends unseen by
+- **Rewards** (in the flee task's own reward table): `opening_reward` (0.01 per pixel) for the distance a scared bird
+  opens from the nearest live hostile, seen or not, by its own flight in a decision (the hostile held where it was;
+  clamped to ±20 px; closing in pays negative), `escape_reward` for each decision a scared bird spends unseen by
   any hostile, `threat_penalty` and `damage_penalty` turned up, `death_penalty` and `wall_collision_penalty` kept,
   and no hit, kill, aim or volley reward. Cohesion is kept so the flock flees together.
 - **Who the learner is** (my call): a bird's decision is the learner's only while it is scared. Every live bird is in
@@ -85,7 +88,10 @@ the first creature with a flee policy.
   the flee policy. A bird that is scared again later continues as the same agent.
 - **The opponent can't die** in flee episodes (my call), so episodes run to a fixed horizon. Otherwise survival could
   come from the flock killing the hunter instead of from fleeing.
-- **Selection score**: scared birds' survival rate while scared (1 − deaths while scared ÷ birds ever scared), plus how quickly they break line of sight. Held-out
+- **Selection score**: scared birds' survival rate while scared (1 − deaths while scared ÷ birds ever scared), plus
+  0.01 × opening speed (pixels a second opened from the nearest hostile over the first 3 s of each spell of fear, or
+  the whole spell if it ends sooner). Time to break line of sight is reported but not scored: against an unkillable
+  hunter it rewarded dawdling until the clock ran out. Held-out
   arenas are used for the evaluation, as with the hunt task.
 - Fear is off in the existing `flocker_team` hunt training, so that curriculum is unchanged.
 - `tools/promote_flocker.py` (or a sibling) promotes a chosen checkpoint to `assets/neural/flocker_flee.npz`.

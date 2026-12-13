@@ -1,7 +1,7 @@
 """The Flocker flee task's reward settings, declared once (see learning.reward_table); shared by CLI, replay and dashboard.
 
 Each paying term pays on one event that learning.adapters.flocker_flee_scenario counts per scared bird per decision;
-a calm bird earns nothing. There is no hit, kill, aim or volley reward: a scared bird is paid for getting away. A
+a calm bird earns nothing. There is no hit, kill, aim or volley reward: a scared bird is paid for getting away, and charged for closing in. A
 Flocker's penalties are sizes, subtracted from its reward. The table's order is the order a run's manifest records them in.
 """
 import math
@@ -15,6 +15,9 @@ TABLE = RewardTable((
     RewardTerm('escape_reward', REWARD, .05, 'Escape reward',
                'Per decision a scared bird spends out of every hostile’s sight (sixths of a decision, per frame).',
                'unseen_decisions'),
+    RewardTerm('opening_reward', REWARD, .01, 'Opening reward',
+               'Per pixel a scared bird opens from the nearest hostile in a decision by its own flight (the hostile '
+               'held where it was; at most 20 either way); closing in costs the same.', 'opening_pixels'),
     RewardTerm('threat_penalty', PENALTY, .2, 'Threat penalty',
                'Per decision a scared bird is in the line of fire: a hostile shot will pass within hitting distance in '
                'the next second.', 'threatened_decisions'),
