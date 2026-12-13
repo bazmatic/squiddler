@@ -21,6 +21,7 @@ class FlockerBody:
         self.flutter_remaining = 0.0
         self.flutter_phase = 0.0
         self.perch_blend = 0.0
+        self.fright_blend = 0.0
 
     x = property(lambda self: self._creature.x)
     y = property(lambda self: self._creature.y)
@@ -41,6 +42,9 @@ class FlockerBody:
         perched = getattr(creature, 'flocker_perched', False)
         self.perch_blend = (min(1., self.perch_blend+dt/12.) if perched
                             else max(0., self.perch_blend-dt/6.))
+        scared = getattr(creature, 'scared', False)
+        self.fright_blend = (min(1., self.fright_blend+dt/8.) if scared
+                             else max(0., self.fright_blend-dt/24.))
 
     def update_death(self, creature, dt):
         self._advance_flinch(dt)
@@ -61,6 +65,8 @@ class FlockerBody:
         flinch = self.flinch_remaining/self.FLINCH_FRAMES
         fold = min(1.0,progress/.45)
         fold = fold*fold*(3-2*fold)
+        fright = self.fright_blend*(1-progress)
+        fold = max(fold,.5*fright)  # a scared bird clamps its fins tighter
         angle = math.radians(self.angle+240*progress**1.5
                              +12*flinch*math.sin((1-flinch)*math.tau))
         cs,sn = math.cos(angle),math.sin(angle)
@@ -80,6 +86,8 @@ class FlockerBody:
 
         def color(rgb):
             flash = flinch*.85
+            # A scared bird goes pale and washed out.
+            rgb = tuple(channel+(pale-channel)*.6*fright for channel,pale in zip(rgb,(214,222,232)))
             return tuple(round(channel+(255-channel)*flash) for channel in rgb)
 
         def polygon(rgb, points, outline=None):
