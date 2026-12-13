@@ -15,8 +15,8 @@ in each decision: the hostile is held where it was when the decision began, as t
 its target.
 
 Flee measures: scared_survival is 1 - (birds that died while scared / birds ever scared), so a death after calming is
-not the flee policy's; opening_speed is, per spell of fear, the pixels a second the bird opened from the nearest
-hostile by its own flight over the spell's first 3 seconds (or all of it, if shorter); seconds_to_break_sight is,
+not the flee policy's; opening_speed is the pixels a second scared birds opened from the nearest hostile by their own
+flight over each spell's first 3 seconds (or all of it, if shorter), pooled over the time measured; seconds_to_break_sight is,
 over spells of fear that did not end in death, how long a scared bird took to get out of every hostile's sight (the
 whole spell, if it never did).
 
@@ -73,7 +73,7 @@ def enabled(x, action, masks):
 class FleeEnvironment(FlockerEnvironment):
     adapter = sys.modules[__name__]
 
-    def __init__(self, horizon=30., arenas=None, scripted=False, muted=False, rewards=None, opponent=None,
+    def __init__(self, horizon=45., arenas=None, scripted=False, muted=False, rewards=None, opponent=None,
                  hunt=None, **rest):
         """`scripted` (the evaluation's baseline) lets the hunt brain fly the scared birds as well."""
         self.flee_rewards = flocker_flee_rewards.validate(rewards or {})
@@ -91,9 +91,9 @@ class FleeEnvironment(FlockerEnvironment):
         rest.setdefault('compact_group', True)      # a flock starts together, so the shot scares its neighbours
         super().reset(seed, level=level, team_size=team_size, **rest)
         self.driver = FlockerDriver(self.hunt_policy)
-        # spells: {scared bird: Spell}; opening_speeds: px/s of the spells that have ended
+        # spells: {scared bird: Spell}; opening: (pixels opened, frames measured) of the spells that have ended
         self.ever_scared, self.scared_deaths, self.spells, self.break_times = set(), set(), {}, []
-        self.opening_speeds = []
+        self.opening = (0., 0)
         self.acting, self.opening_from = set(), {}
         return self.snapshot()
 
@@ -146,9 +146,8 @@ class FleeEnvironment(FlockerEnvironment):
                 self.end_spell(i)
 
     def end_spell(self, i):
-        speed = self.spells.pop(i).opening_speed()
-        if speed is not None:
-            self.opening_speeds.append(speed)
+        spell = self.spells.pop(i)
+        self.opening = (self.opening[0]+spell.opened, self.opening[1]+spell.frames)
 
     def spell_seconds(self, i):
         """How long spell `i` took to break sight; one that never did counts for as long as it has lasted."""
@@ -188,8 +187,8 @@ class FleeEnvironment(FlockerEnvironment):
     def events(self):
         return dict(super().events(), ever_scared=len(self.ever_scared), scared_deaths=len(self.scared_deaths),
                     break_sight_times=self.break_times+[self.spell_seconds(i) for i in self.spells],
-                    opening_speeds=self.opening_speeds+[v for v in (s.opening_speed() for s in self.spells.values())
-                                                        if v is not None])
+                    opening_pixels=self.opening[0]+sum(s.opened for s in self.spells.values()),
+                    opening_seconds=(self.opening[1]+sum(s.frames for s in self.spells.values()))/60)
 
 
 class Spell:
@@ -209,10 +208,6 @@ class Spell:
         foe = nearest_foe(c, enc)
         self.last = None if foe is None else (c.get_pos(), foe)
 
-    def opening_speed(self):
-        """Pixels a second opened over the frames measured; None if none were."""
-        return self.opened*60/self.frames if self.frames else None
-
 
 def environment(**options):
     return FleeEnvironment(**options)
@@ -228,7 +223,7 @@ def metadata(args):
         del rules[practice]
     import enemy_kinds
     # Flee training builds the whole kind, fear and all.
-    return dict(rules, flee_scenario_version=3, creature=asdict(enemy_kinds.kind('flocker')),
+    return dict(rules, flee_scenario_version=4, creature=asdict(enemy_kinds.kind('flocker')),
                 rewards=flocker_flee_rewards.from_args(args),
                 hunter_health=HUNTER_HEALTH,
                 hunt_sha256=hashlib.sha256(HUNT_BRAIN.read_bytes()).hexdigest())
@@ -240,7 +235,9 @@ def training_cases(iteration, count, stage, bootstrap=False, curriculum=None):
 
 
 def validation_cases():
-    return [dict(level=n, seed=900+j, team_size=(4,6,8)[j%3]) for j, n in enumerate(HOLDOUT_LEVELS)]
+    """24 trials, so a checkpoint is chosen on enough scared birds; seeds apart from the evaluation's."""
+    return [dict(level=n, seed=seed, team_size=size)
+            for n in HOLDOUT_LEVELS for seed in range(900, 904) for size in (6, 8)]
 
 
 def evaluation_cases(stage=None):
@@ -257,17 +254,17 @@ def _break_seconds(row):
     return float(np.mean(times)) if times else 0.
 
 
-def _opening_speed(row):
-    speeds = row.get('opening_speeds', [])
-    return float(np.mean(speeds)) if speeds else 0.
+def _opening_speed(*rows):
+    """Pixels a second opened, pooled over every spell's measured time, so a long spell counts more than a short one."""
+    seconds = sum(r.get('opening_seconds', 0.) for r in rows)
+    return sum(r.get('opening_pixels', 0.) for r in rows)/seconds if seconds else 0.
 
 
 def metrics(rows):
     times = [t for r in rows for t in r.get('break_sight_times', [])]
-    speeds = [v for r in rows for v in r.get('opening_speeds', [])]
     return dict(episodes=len(rows), seconds=sum(r.get('seconds', 0) for r in rows),
                 scared_survival=1-sum(r.get('scared_deaths', 0) for r in rows)/max(1, sum(r.get('ever_scared', 0) for r in rows)),
-                opening_speed=float(np.mean(speeds)) if speeds else 0.,
+                opening_speed=_opening_speed(*rows),
                 seconds_to_break_sight=float(np.mean(times)) if times else 0.,
                 survival_fraction=float(np.mean([r.get('survival_fraction', 0) for r in rows])) if rows else 0.)
 

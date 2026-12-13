@@ -86,11 +86,13 @@ the first creature with a flee policy.
   is present but every head is disabled: its action is discarded (the frozen hunt brain flies it), PPO scores nothing
   there and it earns nothing, so a handover is never treated as an ending. Deaths after calming don't count against
   the flee policy. A bird that is scared again later continues as the same agent.
-- **The opponent can't die** in flee episodes (my call), so episodes run to a fixed horizon. Otherwise survival could
+- **The opponent can't die** in flee episodes (my call), so episodes run to a fixed 45 s horizon (long enough that the hunter's shots scare
+  the flock in nearly every episode). Otherwise survival could
   come from the flock killing the hunter instead of from fleeing.
 - **Selection score**: scared birds' survival rate while scared (1 − deaths while scared ÷ birds ever scared), plus
   0.01 × opening speed (pixels a second opened from the nearest hostile over the first 3 s of each spell of fear, or
-  the whole spell if it ends sooner). Time to break line of sight is reported but not scored: against an unkillable
+  the whole spell if it ends sooner), pooled over the time measured, on 24 validation trials (the three held-out
+  levels × 4 seeds × teams of 6 and 8). Time to break line of sight is reported but not scored: against an unkillable
   hunter it rewarded dawdling until the clock ran out. Held-out
   arenas are used for the evaluation, as with the hunt task.
 - Fear is off in the existing `flocker_team` hunt training, so that curriculum is unchanged.
