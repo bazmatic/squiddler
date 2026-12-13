@@ -293,3 +293,11 @@ def test_the_flee_teacher_leaves_a_calm_bird_alone(flee):
     assert not bird.scared
     action = (.3, -.4, .1, 0, 2, 5, 0)
     assert teacher_action(env, bird.agent_id, action) == action
+
+
+def test_a_flee_run_starts_from_teacher_demonstrations_and_its_record_says_so():
+    from learning.adapters import flocker_flee_scenario
+    from learning.tasks import task
+    assert task('flocker_flee').cli_defaults['bootstrap_episodes'] > 0
+    record = flocker_flee_scenario.metadata(SimpleNamespace(horizon=HORIZON, bootstrap_episodes=48))
+    assert record['teacher']['heads'] == ['turn', 'throttle']

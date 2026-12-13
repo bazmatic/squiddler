@@ -233,7 +233,8 @@ def environment_options(manifest):
 
 
 def metadata(args):
-    rules = flocker_scenario.metadata(args)
+    # The hunt task refuses imitation; flee training starts from the teacher's demonstrations (IMITATION_HEADS).
+    rules = flocker_scenario.metadata(SimpleNamespace(**dict(vars(args), bootstrap_episodes=0)))
     for practice in ('aiming_practice', 'combat_ramp'):
         del rules[practice]
     import enemy_kinds
