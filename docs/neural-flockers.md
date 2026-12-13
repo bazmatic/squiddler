@@ -31,6 +31,18 @@ Flockers trained in six stages:
 
 The brain in the game passed most of its exams but not all of them. Its flocking and volleys still fall short of the targets set for it, and it was put in the game anyway. The flock is still learning to stay together.
 
+## Fear and fleeing
+
+Flockers have a `feelsFear` trait (`creatures/traits/fear.py`, set in `config/enemies.json`). When one is shot, every Flocker within 300 px is jolted, and a frightened bird passes some of its fear on to the birds near it. Fear always drains: in about 6 seconds out of danger, and about 15 while an enemy is in sight or a shot is about to hit. A bird is scared from fear 0.5 and calm again below 0.2. A scared bird pales and folds its fins.
+
+Scared birds are flown by a second brain, `assets/neural/flocker_flee.npz`, when one is present (override with `FLOCKER_FLEE_POLICY`). `learning/fear_router.py` runs both networks on every decision and uses the flee brain's action, with firing masked off, for scared birds. Without the file, scared birds keep hunting as before.
+
+The `flocker_flee` task trains the flee brain. It starts from `flocker.npz` in the stage-6 fight, with a hunter that can't kill. Only scared birds learn; calm birds are flown by the frozen hunting brain and earn nothing. Rewards per decision: +0.05 for being unseen, -0.2 for being in a threat's line of fire, +0.02 for staying close to the flock, -0.05 for being stuck, -0.1 for hitting a wall, and -5 for dying while scared. Checkpoints are chosen by scared survival minus 0.02 per second taken to break sight. Fear is stripped from the hunting (`flocker_team`) task, so that brain never sees a scared bird.
+
+Start a run with the trainer's `flocker_flee` task, then ship the result with `venv/bin/python -m tools.promote_flocker RUN --flee`. That checks the checkpoint hash and copies `best.npz` to `assets/neural/flocker_flee.npz`; the hunting brain's deployment gate and body-size check don't apply.
+
+Cost: on level 15 (8 Flockers) the router adds about 0.12 ms a frame over the hunting brain alone (0.8 to 0.9 ms calm, 0.9 to 1.0 ms with the flock scared), well under the 1 ms follow-up threshold.
+
 ## Meet them
 
 Flockers arrive on level 5 and come as full flocks on levels 8, 10, 15, 18, 20 and 23. **Flighthouses** sweep the cave with a searchlight and launch more Flockers when they spot you. Shoot the lighthouse first.

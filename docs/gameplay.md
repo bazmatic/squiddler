@@ -76,6 +76,8 @@ Creatures marked 🧠 are driven by a trained neural network (see the [README](.
 | Terminator | A ship flown by the hand-written rules pilot, hunting only you. |
 | Squiddler Boss, Mother, Boss Viber | Bosses. The Squiddler Boss splits when destroyed, and the Mother lays Eggs. Their guns grow stronger with the level like every other enemy's, and past level 24 they take more hits each level, as do the Squidlets they leave behind. |
 
+Shooting a Flocker scatters its flock: nearby birds turn pale, fold their fins, stop shooting and flee for a few seconds, then regroup and attack again.
+
 Every enemy kind has one entry in `config/enemies.json`.
 
 ## Levels
