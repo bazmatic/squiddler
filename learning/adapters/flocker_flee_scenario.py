@@ -35,14 +35,19 @@ from creatures.flocker_team import DECISION_FRAMES
 from creatures.traits.fear import foes, in_sight
 from learning.adapters import flocker_scenario
 from learning.adapters.crawler_scenario import TRAIN_LEVELS, HOLDOUT_LEVELS
-from learning.adapters import flocker
+from learning.adapters import flocker, flocker_flee_teacher
 from learning.adapters.flocker import SPEC, CRITIC_SIZE, FlockerDriver, load_policy, load_transfer_policy
 from learning.adapters.flocker_scenario import FlockerEnvironment, SHIP_PILOT
 from learning import flocker_flee_rewards, flocker_rewards
 from learning.flocker_flee_rewards import TABLE
 
 INITIAL_STAGE = 1
-IMITATION_HEADS = ()
+# The scripted flee teacher (learning.adapters.flocker_flee_teacher) owns movement: its demonstrations are cloned onto
+# the turn and throttle heads over the hunt brain's (the flee network only flies scared birds, so overwriting them is
+# wanted), then rehearsed during PPO so the copy is not forgotten at once. Every other head stays the hunt brain's.
+IMITATION_HEADS = ('turn', 'throttle')
+IMITATION_EPOCHS = 4
+IMITATION_REHEARSAL_WEIGHT = .1
 HUNT_BRAIN = Path(__file__).resolve().parents[2]/'assets/neural/flocker.npz'
 # The trained flee policy is compared with the hunt brain flying the scared birds too: fleeing against not fleeing.
 EVALUATION_MODES = ('trained', 'scripted')
@@ -212,6 +217,13 @@ class Spell:
         self.last = None if foe is None else (c.get_pos(), foe)
 
 
+def teacher_action(env, agent, action):
+    """The scripted flee teacher's action for bird `agent` (learning.adapters.flocker_flee_teacher): a scared bird's
+    turn and throttle flee; a calm bird's action is returned as it is."""
+    c = next((c for c in env.team.members() if c.agent_id == agent), None)
+    return action if c is None else flocker_flee_teacher.teach(c, env.enc, action)
+
+
 def environment(**options):
     return FleeEnvironment(**options)
 
@@ -226,7 +238,12 @@ def metadata(args):
         del rules[practice]
     import enemy_kinds
     # Flee training builds the whole kind, fear and all.
-    return dict(rules, flee_scenario_version=5, creature=asdict(enemy_kinds.kind('flocker')),
+    teacher = flocker_flee_teacher
+    return dict(rules, flee_scenario_version=6, creature=asdict(enemy_kinds.kind('flocker')),
+                teacher=dict(kind='scripted_flee', heads=list(IMITATION_HEADS), epochs=IMITATION_EPOCHS,
+                             rehearsal_weight=IMITATION_REHEARSAL_WEIGHT, headings=teacher.HEADINGS,
+                             reach=teacher.REACH, room_weight=teacher.ROOM_WEIGHT, full_turn=teacher.FULL_TURN,
+                             saturated=teacher.SATURATED),
                 rewards=flocker_flee_rewards.from_args(args),
                 opponent_indestructible=True,
                 hunt_sha256=hashlib.sha256(HUNT_BRAIN.read_bytes()).hexdigest())

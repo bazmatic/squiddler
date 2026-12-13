@@ -95,6 +95,17 @@ the first creature with a flee policy.
   levels × 4 seeds × teams of 6 and 8). Time to break line of sight is reported but not scored: against an indestructible
   hunter it rewarded dawdling until the clock ran out. Held-out
   arenas are used for the evaluation, as with the hunt task.
+- **A scripted flee teacher** (`learning/adapters/flocker_flee_teacher.py`), added after a run on rewards alone sat
+  at 3-5% scared survival with scared birds still flying at the hunter: nothing in the task had ever shown fleeing.
+  For a scared, unperched bird it picks the best of 12 headings (every 30°), scoring each by how directly it points
+  away from the nearest live hostile (`fear.foes`, as the reward) plus 1.5 × the share of 150 px of room ahead before
+  a wall, gate or the screen edge, so a bird with a wall at its back turns along it; it steers there (turn saturated
+  from 20° of error) at full throttle. It owns turn and throttle only; head, target, message and perch stay the
+  policy's, and calm birds are left alone. A new run first flies 48 teacher episodes (`--bootstrap-episodes`, default
+  48), clones them onto the turn and throttle heads over the hunt brain's (calm rows are disabled, so only scared
+  decisions are copied), then trains by PPO with the demonstrations rehearsed at weight 0.1. On the 24 validation
+  trials the teacher keeps 46% of scared birds alive and opens +103 px/s, against the hunt brain's 9% and −49 px/s.
+  `--expert-share` can also let the teacher lead training episodes; it is off by default.
 - Fear is off in the existing `flocker_team` hunt training, so that curriculum is unchanged.
 - `tools/promote_flocker.py` (or a sibling) promotes a chosen checkpoint to `assets/neural/flocker_flee.npz`.
 
