@@ -2,14 +2,21 @@
 learner's and a calm one flies the shipped hunt brain.
 
 An episode opens with one bird shot dead, so its neighbours are scared through the fear trait itself. The learner
-decides only for scared birds, which may not fire; every calm bird is flown by the frozen hunt brain, whose memory
-of every bird keeps up each decision so a bird handed back hunts with a warm memory. A calm bird is absent from the
-learner's decisions and earns nothing, so a handover is never an ending. The hunter cannot die: episodes run to the
-horizon, and survival has to come from fleeing. The policy keeps the hunt brain's SPEC, so it starts from it and the
-game's fear router can swap between the two (learning.fear_router).
+sees every live bird from the start and keeps a memory of each, as the game's fear router runs the flee brain on
+every bird every decision, so a bird is scared with a warm memory. Its action is used only for scared birds, which
+may not fire; every calm bird is flown by the frozen hunt brain, whose memory of every bird keeps up each decision so
+a bird handed back hunts with a warm memory. A calm bird's row is present but has every head disabled (its masks
+carry `flees` False), so PPO scores nothing there and it earns nothing; a handover is never an ending. The hunter
+cannot die: episodes run to the horizon, and survival has to come from fleeing. The policy keeps the hunt brain's
+SPEC, so it starts from it and the game's fear router can swap between the two (learning.fear_router).
+
+Flee measures: scared_survival is 1 - (birds that died while scared / birds ever scared), so a death after calming is
+not the flee policy's; seconds_to_break_sight is, over spells of fear that did not end in death, how long a scared
+bird took to get out of every hostile's sight (the whole spell, if it never did).
 
 This module is also the task's replay hooks module (open_environment)."""
 from collections import Counter, defaultdict
+from dataclasses import asdict
 import hashlib
 import math
 from pathlib import Path
@@ -22,8 +29,8 @@ from creatures.flocker_team import DECISION_FRAMES
 from creatures.traits.fear import in_sight
 from learning.adapters import flocker_scenario
 from learning.adapters.crawler_scenario import TRAIN_LEVELS, HOLDOUT_LEVELS
-from learning.adapters.flocker import (SPEC, CRITIC_SIZE, FlockerDriver, enabled, load_policy,
-                                       load_transfer_policy)
+from learning.adapters import flocker
+from learning.adapters.flocker import SPEC, CRITIC_SIZE, FlockerDriver, load_policy, load_transfer_policy
 from learning.adapters.flocker_scenario import FlockerEnvironment, SHIP_PILOT
 from learning import flocker_flee_rewards, flocker_rewards
 from learning.flocker_flee_rewards import TABLE
@@ -35,6 +42,14 @@ HUNTER_HEALTH = 10**9      # the opponent cannot die
 # The trained flee policy is compared with the hunt brain flying the scared birds too: fleeing against not fleeing.
 EVALUATION_MODES = ('trained', 'scripted')
 _EVENTS = tuple(dict.fromkeys(flocker_rewards.TABLE.events+TABLE.events))
+FIRE = [name for name, _ in flocker.HEADS].index('fire')
+
+
+def enabled(x, action, masks):
+    """A scared bird's heads as a hunting bird's; a calm bird (masks `flees` False) has none: its action is not used."""
+    if not masks.get('flees', np.ones(1, bool))[0]:
+        return [False]*len(flocker.HEADS)
+    return flocker.enabled(x, action, masks)
 
 
 class FleeEnvironment(FlockerEnvironment):
@@ -58,7 +73,8 @@ class FleeEnvironment(FlockerEnvironment):
         rest.setdefault('compact_group', True)      # a flock starts together, so the shot scares its neighbours
         super().reset(seed, level=level, team_size=team_size, **rest)
         self.driver = FlockerDriver(self.hunt_policy)
-        self.ever_scared, self.spells, self.broken, self.break_times = set(), {}, set(), []
+        # spells: {scared bird: [frame its fear began, seconds it took to break sight or None]}
+        self.ever_scared, self.scared_deaths, self.spells, self.break_times = set(), set(), {}, []
         self.acting = set()
         victim = self.rng.choice(self.team.members())
         victim.emit('hit', self.enc)
@@ -72,48 +88,51 @@ class FleeEnvironment(FlockerEnvironment):
         return self.snapshot()
 
     def snapshot(self):
+        """Every live bird, as in the game; the flee brain never fires, and only a scared bird's decision counts."""
         whole = super().snapshot()
         scared = {c.agent_id for c in self.team.members() if c.scared}
         masks = {}
-        for i in scared:
-            masks[i] = dict(whole.masks[i])
-            masks[i]['fire'] = np.array([True, False])
-        return type(whole)({i: whole.observations[i] for i in scared}, masks, whole.critic,
-                           {i: whole.agent_critics[i] for i in scared})
+        for i, given in whole.masks.items():
+            masks[i] = dict(given, fire=np.array([True, False]), flees=np.array([i in scared]))
+        return type(whole)(whole.observations, masks, whole.critic, whole.agent_critics)
 
     def step(self, actions):
         if self.finished:
             raise RuntimeError('step after episode ended')
         self.acting = {c.agent_id for c in self.team.members() if c.scared}
         joint = self.driver.actions(self.team)        # every bird's hunt memory keeps up
-        if not self.baseline:
-            for i in self.acting:
+        for i in self.acting:
+            if self.baseline:
+                # The baseline is the hunt brain with its fire masked off, as the game would fly it without a flee brain.
+                joint[i] = tuple(0 if j == FIRE else a for j, a in enumerate(joint[i]))
+            else:
                 joint.pop(i)
                 if i in actions:
                     joint[i] = actions[i]
         return super().step(joint)
 
     def track_fear(self):
-        """Note who is scared, when each spell of fear began, and when a scared bird first got out of sight."""
+        """Note who is scared, when each spell of fear began, and who died while scared."""
         members = self.team.members()
         live = {c.agent_id for c in members}
         for i in list(self.spells):
             if i not in live:
-                self.end_spell(i)
+                # Died while scared: a flee failure, and its spell has no time to break sight.
+                self.scared_deaths.add(i)
+                del self.spells[i]
         for c in members:
             i = c.agent_id
             if c.scared and i not in self.spells:
-                self.spells[i] = self.frames
+                self.spells[i] = [self.frames, None]
                 self.ever_scared.add(i)
             elif not c.scared and i in self.spells:
-                self.end_spell(i)
+                self.break_times.append(self.spell_seconds(i))
+                del self.spells[i]
 
-    def end_spell(self, i):
-        # A spell that never broke sight counts for as long as it lasted.
-        if i not in self.broken:
-            self.break_times.append((self.frames-self.spells[i])/60)
-        self.broken.discard(i)
-        del self.spells[i]
+    def spell_seconds(self, i):
+        """How long spell `i` took to break sight; one that never did counts for as long as it has lasted."""
+        start, broke = self.spells[i]
+        return (self.frames-start)/60 if broke is None else broke
 
     def sample_motion(self, events, approaches=None):
         super().sample_motion(events, approaches)
@@ -122,9 +141,9 @@ class FleeEnvironment(FlockerEnvironment):
             i = c.agent_id
             if c.scared and not in_sight(c, self.enc):
                 events[i]['unseen_decisions'] += 1/DECISION_FRAMES
-                if i not in self.broken:
-                    self.broken.add(i)
-                    self.break_times.append((self.frames-self.spells[i])/60)
+                spell = self.spells[i]
+                if spell[1] is None:
+                    spell[1] = (self.frames-spell[0])/60
 
     @staticmethod
     def event_rows(birds=()):
@@ -138,10 +157,8 @@ class FleeEnvironment(FlockerEnvironment):
         return Counter(dict(zip(ids, map(float, paid))))
 
     def events(self):
-        live = {c.agent_id for c in self.team.members()}
-        open_spells = [(self.frames-start)/60 for i, start in self.spells.items() if i not in self.broken]
-        return dict(super().events(), ever_scared=len(self.ever_scared), scared_alive=len(self.ever_scared & live),
-                    break_sight_times=self.break_times+open_spells)
+        return dict(super().events(), ever_scared=len(self.ever_scared), scared_deaths=len(self.scared_deaths),
+                    break_sight_times=self.break_times+[self.spell_seconds(i) for i in self.spells])
 
 
 def environment(**options):
@@ -156,7 +173,10 @@ def metadata(args):
     rules = flocker_scenario.metadata(args)
     for practice in ('aiming_practice', 'combat_ramp'):
         del rules[practice]
-    return dict(rules, flee_scenario_version=1, rewards=flocker_flee_rewards.from_args(args),
+    import enemy_kinds
+    # Flee training builds the whole kind, fear and all.
+    return dict(rules, flee_scenario_version=2, creature=asdict(enemy_kinds.kind('flocker')),
+                rewards=flocker_flee_rewards.from_args(args),
                 hunter_health=HUNTER_HEALTH,
                 hunt_sha256=hashlib.sha256(HUNT_BRAIN.read_bytes()).hexdigest())
 
@@ -176,7 +196,7 @@ def evaluation_cases(stage=None):
 
 
 def _survival(row):
-    return row.get('scared_alive', 0)/max(1, row.get('ever_scared', 0))
+    return 1-row.get('scared_deaths', 0)/max(1, row.get('ever_scared', 0))
 
 
 def _break_seconds(row):
@@ -187,7 +207,7 @@ def _break_seconds(row):
 def metrics(rows):
     times = [t for r in rows for t in r.get('break_sight_times', [])]
     return dict(episodes=len(rows), seconds=sum(r.get('seconds', 0) for r in rows),
-                scared_survival=sum(r.get('scared_alive', 0) for r in rows)/max(1, sum(r.get('ever_scared', 0) for r in rows)),
+                scared_survival=1-sum(r.get('scared_deaths', 0) for r in rows)/max(1, sum(r.get('ever_scared', 0) for r in rows)),
                 seconds_to_break_sight=float(np.mean(times)) if times else 0.,
                 survival_fraction=float(np.mean([r.get('survival_fraction', 0) for r in rows])) if rows else 0.)
 
@@ -229,4 +249,4 @@ def status(env, job):
     e = env.events()
     return [f'FLOCKERS FLEEING — level {env.level} — {e["seconds"]:.1f}s',
             f'Alive {e["alive"]}/{env.team_size}   Scared now {sum(c.scared for c in env.team.members())}'
-            f'   Ever scared {e["ever_scared"]}, alive {e["scared_alive"]}']
+            f'   Ever scared {e["ever_scared"]}, died scared {e["scared_deaths"]}']

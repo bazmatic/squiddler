@@ -172,7 +172,7 @@ class FlockerDriver:
             rng = self.rngs.setdefault(i, np.random.default_rng(np.random.SeedSequence([self.seed,i])))
             state = self.states.get(i,self.policy.initial_state())
             if isinstance(state,FearState):
-                state.scared = bool(c.scared)
+                state.scared = bool(getattr(c, 'scared', False))    # a bird without fear is never scared
             actions[i], self.states[i] = self.policy.choose(batch[i][0], state, batch[i][1], self.greedy, rng)
         return actions
 
