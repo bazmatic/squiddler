@@ -101,6 +101,13 @@ TASKS = {
         ('budget_seconds','seed'), 'learning.replay',
         'learning.adapters.flocker_replay', 'learning.adapters.flocker_dashboard', rewards='learning.flocker_rewards',
         cli_defaults=dict(horizon=60., bootstrap_episodes=0)),
+    # Scared Flockers learn to escape the hunter, starting from the shipped hunt brain; calm ones fly that brain. A run
+    # first copies a scripted flee teacher's turn and throttle from 48 demonstration episodes.
+    'flocker_flee': Task('flocker_flee', 'learning.adapters.flocker_flee_scenario', 'Flocker flee',
+        dict(horizon=45., workers=4, iterations=2000, bootstrap_episodes=48),
+        ('budget_seconds','bootstrap_episodes','bootstrap_epochs','seed','expert_share','expert_anneal'),
+        'learning.replay', 'learning.adapters.flocker_flee_scenario', start='assets/neural/flocker.npz',
+        rewards='learning.flocker_flee_rewards', cli_defaults=dict(horizon=45., bootstrap_episodes=48)),
     'hunter': Task('hunter', 'learning.adapters.hunter', 'Hunter', options=('levels',), dashboard='learning.adapters.hunter_dashboard',
         rewards='learning.hunter_rewards',
         capabilities=Capabilities(fresh_weights=False, actor_damping=False, replay_mode='builtin',

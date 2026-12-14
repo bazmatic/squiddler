@@ -74,8 +74,10 @@ class FlockerEnvironment:
     adapter = sys.modules[__name__]
 
     def __init__(self, horizon=60., arenas=None, scripted=False, muted=False, rewards=None,
-                 opponent=None, legacy=False, flocker_radius=None, flocker_propulsion=None,opponent_controller='neural'):
+                 opponent=None, legacy=False, flocker_radius=None, flocker_propulsion=None,opponent_controller='neural',
+                 fear=False):
         self.horizon, self.arenas = horizon, arenas
+        self.fear = fear    # birds feel fear only in flee training (learning.adapters.flocker_flee_scenario)
         self.scripted, self.muted, self.legacy = scripted, muted, legacy
         self.rewards = flocker_rewards.validate(rewards or {})
         self.flocker_propulsion = flocker_propulsion
@@ -281,8 +283,12 @@ class FlockerEnvironment:
             from creatures.traits.propulsion import Thrusters
             c.traits = tuple(Thrusters.from_params(propulsion) if t.NAME=='thrusters' else t for t in c.traits)
             c.kind = replace(c.kind,traits=tuple((n,propulsion if n=='thrusters' else p) for n,p in c.kind.traits))
-            from creatures.trait import Trait
-            c.after_frame_traits = tuple(t for t in c.traits if type(t).on_after_frame is not Trait.on_after_frame)
+        if not self.fear:
+            # Hunt training keeps its curriculum: a shot bird scares nobody.
+            c.traits = tuple(t for t in c.traits if t.NAME!='feelsFear')
+            c.kind = replace(c.kind,traits=tuple((n,p) for n,p in c.kind.traits if n!='feelsFear'))
+        from creatures.trait import Trait
+        c.after_frame_traits = tuple(t for t in c.traits if type(t).on_after_frame is not Trait.on_after_frame)
         return c
 
     def free_cell(self, distance):
@@ -664,13 +670,21 @@ def metadata(args):
                 combat_ramp=[dict(strength=a,health=b) for a,b in HUNTER_RAMP],
                 opponent_controller='neural',opponent_settings=asdict(hunter_settings_for('neural')),
                 rewards=flocker_rewards.from_args(args),decision_frames=6,
-                creature=asdict(enemy_kinds.kind('flocker')),ship=asdict(enemy_kinds.kind('allied_hunter')),
+                creature=hunt_creature(),ship=asdict(enemy_kinds.kind('allied_hunter')),
                 training_shot_strength=.5,full_shot_strength=1.,
                 physics={n:asdict(getattr(config.SETTINGS,n)) for n in ('maze','obstacles','ship','hunterShip','projectile','powerups')},
                 controls=dict(head_rate=180,head_limit=90,throttle='unit_interval',sight=550,radio=300,
                               alert_frames=60,perch_quiet_frames=60,volley_frames=6),
                 arenas={str(n):level_config.load_level_config(n) for n in TRAIN_LEVELS+HOLDOUT_LEVELS},
                 opponent_sha256=hashlib.sha256(opponent.read_bytes()).hexdigest() if opponent.is_file() else None)
+
+
+def hunt_creature():
+    """The Flocker as hunt training builds it: its kind without the fear trait (see build_flocker)."""
+    import enemy_kinds
+    kind = asdict(enemy_kinds.kind('flocker'))
+    kind['traits'] = tuple((n, p) for n, p in kind['traits'] if n != 'feelsFear')
+    return kind
 
 
 # Combat opens against a weakened hunter and strengthens: damage to a bird per hit, and the hunter's hit points.
