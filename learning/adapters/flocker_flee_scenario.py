@@ -240,7 +240,7 @@ def metadata(args):
     import enemy_kinds
     # Flee training builds the whole kind, fear and all.
     teacher = flocker_flee_teacher
-    return dict(rules, flee_scenario_version=6, creature=asdict(enemy_kinds.kind('flocker')),
+    return dict(rules, flee_scenario_version=7, creature=asdict(enemy_kinds.kind('flocker')),
                 teacher=dict(kind='scripted_flee', heads=list(IMITATION_HEADS), epochs=IMITATION_EPOCHS,
                              rehearsal_weight=IMITATION_REHEARSAL_WEIGHT, headings=teacher.HEADINGS,
                              reach=teacher.REACH, room_weight=teacher.ROOM_WEIGHT, full_turn=teacher.FULL_TURN,

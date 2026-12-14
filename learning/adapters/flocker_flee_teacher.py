@@ -2,16 +2,16 @@
 
 It owns movement only. A scared bird steers towards the best of a ring of escape headings, at full throttle: a heading
 scores for pointing away from the nearest live hostile (fear.foes, as the flee reward) and for the room ahead of it,
-so a bird with a wall at its back turns along the wall rather than into it. Every other head is the policy's own."""
+weighted well above pointing away, so a bird keeps clear of walls and one with a wall at its back turns along it. Every other head is the policy's own."""
 import math
 
 from creatures.flocker_team import offset
 from creatures.traits.rooted import wall_between
 
 HEADINGS = 12               # candidate headings, every 30 degrees
-REACH = 150.                # pixels of room looked for ahead of a heading
-ROOM_STEPS = 5              # the room is measured in REACH/ROOM_STEPS pieces
-ROOM_WEIGHT = 1.5           # how much a heading's room counts against pointing straight away
+REACH = 250.                # pixels of room looked for ahead of a heading
+ROOM_STEPS = 10             # the room is measured in REACH/ROOM_STEPS pieces
+ROOM_WEIGHT = 3.            # how much a heading's room counts against pointing straight away
 FULL_TURN = 20.             # degrees of heading error from which the turn is saturated
 SATURATED = 2.              # the pre-tanh activation of a full turn or full throttle (tanh 2 = 0.96)
 MARGIN = 10.                # pixels kept from the screen edge, which the bird bounces off
@@ -23,15 +23,19 @@ def _nearest_foe(c, enc):
 
 
 def room(c, heading, maze, width, height):
-    """The share of REACH a bird at `c` can fly along `heading` (degrees) before a wall, a gate or the screen edge."""
+    """The share of REACH a bird at `c` can fly along `heading` (degrees) before a wall, a gate or the screen edge,
+    for the whole width of its body: its centre and both sides must get through."""
     a = math.radians(heading)
     x, y = c.get_pos()
+    ux, uy = math.cos(a), math.sin(a)
     for step in range(1, ROOM_STEPS+1):
         reach = REACH*step/ROOM_STEPS
-        end = (x+math.cos(a)*reach, y+math.sin(a)*reach)
-        if (not MARGIN <= end[0] <= width-MARGIN or not MARGIN <= end[1] <= height-MARGIN
-                or (maze is not None and wall_between((x, y), end, maze))):
-            return (step-1)/ROOM_STEPS
+        for side in (0., c.radius, -c.radius):
+            start = (x-uy*side, y+ux*side)
+            end = (start[0]+ux*reach, start[1]+uy*reach)
+            if (not MARGIN <= end[0] <= width-MARGIN or not MARGIN <= end[1] <= height-MARGIN
+                    or (maze is not None and (wall_between((x, y), start, maze) or wall_between(start, end, maze)))):
+                return (step-1)/ROOM_STEPS
     return 1.
 
 

@@ -23,7 +23,7 @@ TABLE = RewardTable((
                'the next second.', 'threatened_decisions'),
     RewardTerm('death_penalty', PENALTY, 5., 'Death penalty',
                'Charged to a bird that dies while scared; a death after it has calmed does not count.', 'deaths'),
-    RewardTerm('wall_collision_penalty', PENALTY, .1, 'Wall collision penalty',
+    RewardTerm('wall_collision_penalty', PENALTY, .5, 'Wall collision penalty',
                'Cost per actual wall impact of a scared bird; gentle perching costs nothing.', 'wall_impacts'),
     # Sixths of a decision: closing on a teammate (-1 to 1) or keeping in line with near ones (0 to 1), per frame.
     RewardTerm('cohesion_reward', REWARD, .02, 'Cohesion reward', _COEFFICIENT, 'cohesion'),
