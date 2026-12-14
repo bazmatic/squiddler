@@ -346,6 +346,23 @@ def test_promotion_refuses_unpassed_or_changed_weights(tmp_path):
     assert not (tmp_path/'published.npz').exists()
 
 
+def test_a_flee_brain_is_promoted_only_beside_the_hunting_brain_it_trained_with(tmp_path):
+    from tools.promote_flocker import promote, sha256
+    hunt = tmp_path/'flocker.npz'
+    random_policy(adapter.SPEC,0).save(hunt)
+    random_policy(adapter.SPEC,1).save(tmp_path/'best.npz')
+    (tmp_path/'evaluation.json').write_text(json.dumps(dict(checkpoint_sha256=sha256(tmp_path/'best.npz'))))
+    (tmp_path/'config.json').write_text(json.dumps(dict(manifest=dict(hunt_sha256='another hunting brain'))))
+    with pytest.raises(ValueError,match='different hunting brain'):
+        promote(tmp_path,tmp_path/'flee.npz',flee=True,hunt=hunt)
+    with pytest.raises(ValueError,match='accept-without-gate'):
+        promote(tmp_path,tmp_path/'flee.npz',accept_without_gate=True,flee=True,hunt=hunt)
+    assert not (tmp_path/'flee.npz').exists()
+    (tmp_path/'config.json').write_text(json.dumps(dict(manifest=dict(hunt_sha256=sha256(hunt)))))
+    promote(tmp_path,tmp_path/'flee.npz',flee=True,hunt=hunt)
+    assert sha256(tmp_path/'flee.npz') == sha256(tmp_path/'best.npz')
+
+
 def test_real_projectiles_credit_one_useful_volley_and_actual_damage():
     env=scenario.environment(horizon=1.)
     try:

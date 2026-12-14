@@ -40,7 +40,7 @@ def rollout_job(job):
             mix = job.get('mix', 0.) if job['mode'] == 'sample' else 0.
             episodes, events, actions = collect(env, policy, seed, case, greedy=job['mode'] != 'sample', teacher=teacher,
                                                 labeller=labeller, mix=mix,
-                                                expert=getattr(env.adapter, 'expert_action', env.adapter.teacher_action),
+                                                expert=getattr(env.adapter, 'expert_action', getattr(env.adapter, 'teacher_action', None)),
                                                 handover=getattr(env.adapter, 'handover', None),
                                                 leads=getattr(env.adapter, 'expert_leads', None),
                                                 assist=getattr(env.adapter, 'expert_assist', None))

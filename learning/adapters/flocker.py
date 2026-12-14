@@ -4,6 +4,7 @@ import zipfile
 import numpy as np
 from hunter.senses import RAYS
 from learning.adapters.jelly import rays, relative
+from learning.fear_router import FearState
 from learning.policy import PolicySpec, RecurrentPolicy
 from creatures.flocker_team import Intent, clamp, muzzle, offset, visible
 from learning.flocker_aim import intercept_point
@@ -155,19 +156,25 @@ class FlockerDriver:
         self.states, self.rngs = {}, {}
 
     def decide(self, team):
+        actions = self.actions(team)
+        team.commit({c.agent_id: intention(actions[c.agent_id], c.flocker_perched) for c in team.members()})
+
+    def actions(self, team):
+        """{bird: the policy's action} for every live member, each bird's memory advanced one decision."""
         members = team.members()
         batch = {c.agent_id: observe(team,c) for c in members}
         live = set(batch)
         self.states = {i:s for i,s in self.states.items() if i in live}
         self.rngs = {i:r for i,r in self.rngs.items() if i in live}
-        intents = {}
+        actions = {}
         for c in members:
             i = c.agent_id
             rng = self.rngs.setdefault(i, np.random.default_rng(np.random.SeedSequence([self.seed,i])))
-            action, self.states[i] = self.policy.choose(batch[i][0], self.states.get(i,self.policy.initial_state()),
-                                                       batch[i][1], self.greedy, rng)
-            intents[i] = intention(action, c.flocker_perched)
-        team.commit(intents)
+            state = self.states.get(i,self.policy.initial_state())
+            if isinstance(state,FearState):
+                state.scared = bool(getattr(c, 'scared', False))    # a bird without fear is never scared
+            actions[i], self.states[i] = self.policy.choose(batch[i][0], state, batch[i][1], self.greedy, rng)
+        return actions
 
 
 def load_transfer_policy(path):

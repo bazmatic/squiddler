@@ -250,6 +250,13 @@ class Game:
                 self.flocker_policy = load_flocker_policy(flocker_weights)
             except (ValueError, OSError, KeyError) as exc:
                 logging.getLogger(__name__).warning('Flocker policy unavailable: %s', exc)
+            flee_weights = neural_policy_path('FLOCKER_FLEE_POLICY', 'flocker_flee.npz')
+            if flee_weights and self.flocker_policy is not None:
+                from learning.fear_router import FearRoutedPolicy
+                try:
+                    self.flocker_policy = FearRoutedPolicy(self.flocker_policy, load_flocker_policy(flee_weights))
+                except (ValueError, OSError, KeyError) as exc:
+                    logging.getLogger(__name__).warning('Flocker flee policy unavailable: %s', exc)
 
         self.projectiles: List[Projectile] = []
         self.powerup_crystals: List[PowerupCrystal] = []
