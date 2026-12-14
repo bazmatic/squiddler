@@ -49,14 +49,14 @@ def test_a_bird_launched_this_frame_is_not_scared_until_it_has_spawned():
     assert newcomer.scared is False
 
 
-def test_a_bird_out_of_danger_calms_within_ten_seconds():
+def test_a_bird_out_of_danger_calms_within_five_seconds():
     c = bird((1000., 500.))
     enc = encounter(c)
     enc.step(1.)
     seen = []
     c.body.on_event = lambda creature, name: seen.append(name)
     c.fear = 1.
-    for _ in range(600):
+    for _ in range(5*60):
         enc.step(1.)
     assert c.scared is False
     assert 'calmed' in seen
@@ -71,7 +71,7 @@ def test_a_chased_bird_still_calms():
     for _ in range(5*60):
         enc.step(1.)
     assert c.scared is True
-    for _ in range(11*60):        # 16 s in all: about 15 s to calm in danger, and a margin
+    for _ in range(4*60):         # 9 s in all: about 7.5 s to calm in danger, and a margin
         enc.step(1.)
     assert c.scared is False
 

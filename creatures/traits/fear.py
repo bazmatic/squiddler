@@ -52,7 +52,7 @@ class FeelsFear(Trait):
     NAME = 'feelsFear'
     CROWD = True
 
-    def __init__(self, radius: float = 300., jolt: float = 1., spread: float = .6, calmSeconds: float = 7.5,
+    def __init__(self, radius: float = 300., jolt: float = 1., spread: float = .6, calmSeconds: float = 3.75,
                  dangerSlowdown: float = .4, scaredAt: float = .5, calmAt: float = .2):
         self.radius, self.jolt, self.spread, self.calm_seconds = radius, jolt, spread, calmSeconds
         self.danger_slowdown, self.scared_at, self.calm_at = dangerSlowdown, scaredAt, calmAt
