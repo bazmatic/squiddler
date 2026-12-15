@@ -41,9 +41,9 @@ the first creature with a flee policy.
 - **Contagion**: each frame, a bird scared above `threshold` lifts the fear of same-kind neighbours within `radius`
   toward a fraction (`spread`) of its own. Fear only ever spreads downhill, so it can't feed itself into a loop.
 - **Fading**: fear always drains, so a bird is never scared indefinitely. Out of danger, it drains to 0 over
-  `calm_seconds` (3.75 s, halved from 7.5 at shipping), so a fully scared bird is calm again in about 3 s. In danger, which means a hostile can see it or a hostile shot is on course to pass close
+  `calm_seconds` (2 s; 7.5 while training), so a fully scared bird is calm again in about 1.6 s. In danger, which means a hostile can see it or a hostile shot is on course to pass close
   (`learning/flocker_threat.danger`), it drains more slowly (`danger_slowdown`), so even under a determined chase a
-  bird calms within about 7.5 s and turns to fight. A new jolt (another kill nearby) tops it up again. (You chose this.)
+  bird calms within about 4 s and turns to fight. A new jolt (another kill nearby) tops it up again. (You chose this.)
 - **Scared** is a flag with two thresholds (hysteresis), so a bird hovering near one threshold doesn't flicker
   between states. A bird becomes scared at fear ≥ 0.5 and calms when fear falls below 0.2. The trait sets
   `c.scared` and emits `scared` / `calmed` events.
@@ -115,7 +115,7 @@ the first creature with a flee policy.
 ### Tests (features, not internals)
 - Killing a Flocker scares its near neighbours, and birds beyond the radius stay calm.
 - Fear spreads: a bird outside the jolt radius, but near a scared bird, becomes scared.
-- A scared bird out of danger is calm again within about 5 s, and one kept in sight within about 9 s, and is
+- A scared bird out of danger is calm again within about 3 s, and one kept in sight within about 5 s, and is
   hunting again.
 - A scared bird is driven by the flee policy and doesn't fire, and a calm bird is driven by the hunt policy (use stub
   policies).
