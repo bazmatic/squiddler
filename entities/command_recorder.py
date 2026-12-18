@@ -57,7 +57,7 @@ class CommandRecorder:
         """
         self.commands.append(command_type)
         self.turn_shares.append(turn_share)
-    
+
     def get_turn_share(self, index: int) -> float:
         """The share of the turn rate recorded with the command at `index` in the window."""
         return self.turn_shares[index]
