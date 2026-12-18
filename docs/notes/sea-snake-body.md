@@ -36,7 +36,7 @@ A creature can also be given an explicit `snake_command`, which beats both.
 - **Sting.** Any part of the body touching the ship stings it, at most once every
   45 frames, unless the shield is up. A sting counts as a hit against the stars,
   makes the ship flinch and throws it 4 px/frame clear (`stingKnock`).
-- **Hit points.** It takes 10 shots (`takesHits`), and a shot lands on any link.
+- **Hit points.** Teeny snakes take 2 shots, minis take 4 and full-size snakes take 12 (`takesHits`). A shot can land on any link.
 - **Knockback.** A shot's momentum (its speed times the snake's mass) is scaled by
   `shotKnock` (1.6) and then split: 15% lands on the struck link, so the body whips
   and spins, and 10% is spread over the whole body (`WHIP` and `SHOVE` in

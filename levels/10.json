@@ -13,7 +13,8 @@
     "flighthouse": 1,
     "egg": 1,
     "anemone": 1,
-    "belemnite": 0
+    "belemnite": 0,
+    "teeny_sea_snake": 2
   },
   "layout": {
     "walls": [
@@ -361,6 +362,20 @@
         "cell": [
           6,
           22
+        ]
+      },
+      {
+        "type": "teeny_sea_snake",
+        "cell": [
+          10,
+          13
+        ]
+      },
+      {
+        "type": "teeny_sea_snake",
+        "cell": [
+          11,
+          6
         ]
       }
     ],

@@ -54,7 +54,7 @@ def test_mini_sea_snakes_are_small_fragile_and_swim_on_the_same_brain():
     assert mini.radius < big.radius*.7
     assert mini.hit_points < big.hit_points
     teeny = made['teeny_sea_snake']
-    assert teeny.radius < mini.radius and teeny.hit_points == 1
+    assert teeny.radius < mini.radius and 1 < teeny.hit_points < mini.hit_points
 
 
 def test_level_35_has_minis_among_the_snakes(game):

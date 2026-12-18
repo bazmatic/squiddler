@@ -15,7 +15,8 @@
     "anemone": 2,
     "belemnite": 0,
     "wallcrawler": 0,
-    "inchworm": 2
+    "inchworm": 2,
+    "mini_sea_snake": 1
   },
   "layout": {
     "walls": [
@@ -371,6 +372,13 @@
         "type": "inchworm",
         "cell": [
           21,
+          4
+        ]
+      },
+      {
+        "type": "mini_sea_snake",
+        "cell": [
+          17,
           4
         ]
       }

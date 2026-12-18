@@ -15,7 +15,8 @@
     "vibelet": 2,
     "belemnite": 1,
     "wallcrawler": 0,
-    "static": 0
+    "static": 0,
+    "mini_sea_snake": 2
   },
   "exit_policy": {
     "type": "all_cleared"
@@ -509,6 +510,20 @@
         "cell": [
           17,
           10
+        ]
+      },
+      {
+        "type": "mini_sea_snake",
+        "cell": [
+          14,
+          9
+        ]
+      },
+      {
+        "type": "mini_sea_snake",
+        "cell": [
+          26,
+          9
         ]
       }
     ],

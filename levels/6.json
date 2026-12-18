@@ -9,7 +9,8 @@
     "patrol": 1,
     "aggressive": 6,
     "flocker": 0,
-    "egg": 1
+    "egg": 1,
+    "teeny_sea_snake": 1
   },
   "layout": {
     "walls": [],
@@ -89,6 +90,13 @@
         "type": "egg",
         "cell": [
           1,
+          2
+        ]
+      },
+      {
+        "type": "teeny_sea_snake",
+        "cell": [
+          4,
           2
         ]
       }

@@ -65,6 +65,10 @@ def test_every_enemy_the_level_asks_for_is_placed_clear_of_the_start(game, level
         'wallcrawler': level_config.get_level_wallcrawler_count(level),
         'split_boss': level_config.get_level_split_boss_count(level),
         'mother_boss': level_config.get_level_mother_boss_count(level)}
+    if layout := level_config.get_level_layout(level):
+        roster = layout.counts()
+        for kind in ('teeny_sea_snake', 'mini_sea_snake', 'sea_snake'):
+            asked_for[kind] = roster.get(kind, 0)
     game.level = level
 
     game.start_level()

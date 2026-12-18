@@ -1074,7 +1074,7 @@
       },
       "stingsShip": {},
       "takesHits": {
-        "hitPoints": 10
+        "hitPoints": 12
       },
       "dropsPickup": {},
       "explodes": {
@@ -1118,7 +1118,7 @@
       },
       "stingsShip": {},
       "takesHits": {
-        "hitPoints": 2
+        "hitPoints": 4
       },
       "dropsPickup": {},
       "explodes": {
@@ -1162,7 +1162,7 @@
       },
       "stingsShip": {},
       "takesHits": {
-        "hitPoints": 1
+        "hitPoints": 2
       },
       "dropsPickup": {},
       "explodes": {

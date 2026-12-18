@@ -295,6 +295,20 @@
           24,
           24
         ]
+      },
+      {
+        "type": "mini_sea_snake",
+        "cell": [
+          23,
+          17
+        ]
+      },
+      {
+        "type": "mini_sea_snake",
+        "cell": [
+          6,
+          24
+        ]
       }
     ],
     "beacon": null
@@ -312,6 +326,7 @@
     "egg": 1,
     "anemone": 4,
     "neural_hunter": 1,
-    "inchworm": 2
+    "inchworm": 2,
+    "mini_sea_snake": 2
   }
 }

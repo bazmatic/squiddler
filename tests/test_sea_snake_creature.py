@@ -4,6 +4,7 @@ import math
 from types import SimpleNamespace
 
 import pygame
+import pytest
 
 import creatures
 from entities.projectile import Projectile
@@ -16,9 +17,9 @@ def ship_at(pos, shielded=False):
                            is_shield_active=lambda: shielded)
 
 
-def setting(ship_pos=None, shielded=False, walls=()):
+def setting(ship_pos=None, shielded=False, walls=(), kind='sea_snake'):
     # Born level (heading +x): an unset angle is random, which once made these tests flaky.
-    c = creatures.build('sea_snake', (400., 286.), angle=0.)
+    c = creatures.build(kind, (400., 286.), angle=0.)
     ship = ship_at(ship_pos, shielded) if ship_pos else None
     enc = encounter(c, world_=world(ship=ship, maze=open_maze(list(walls))))
     enc.ready()
@@ -33,12 +34,13 @@ def test_snake_swims_toward_the_ship():
     assert math.dist(c.get_pos(), ship.get_pos()) < start-100.
 
 
-def test_shot_kills_after_its_hit_points_and_hits_any_link():
-    c, enc, _ = setting()
+@pytest.mark.parametrize('kind, hit_points', [('teeny_sea_snake', 2), ('mini_sea_snake', 4), ('sea_snake', 12)])
+def test_shot_kills_after_its_hit_points_and_hits_any_link(kind, hit_points):
+    c, enc, _ = setting(kind=kind)
     tail = c.snake_pose[0][0]
     assert math.dist(tail, c.get_pos()) > c.radius
     shot = Projectile(tail, 0.)
-    hit_points = c.hit_points
+    assert c.hit_points == hit_points
     assert enc.shoot(shot)
     assert c.hit_points == hit_points-1 and not shot.active
     # Beside the body, just clear of its skin and the shot's own radius, at whatever heading it was born.
