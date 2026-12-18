@@ -688,24 +688,37 @@ class FunStateHandler(StateHandler):
         self.last_navigation_time = 0.0
 
     def _start(self, game):
+        if game.recordings.open:
+            game.recordings.confirm(game)
+            return True
         entry = game.fun_menu.selected_entry
         if entry is not None:
             game.start_fun_entry(entry.key)
         return True
 
+    def _back(self, game):
+        if game.recordings.open:
+            game.recordings.back()
+        else:
+            game.stop_autoplay()
+            game.state = config.STATE_MENU
+        return True
+
+    def _navigate(self, game, step):
+        menu = game.recordings if game.recordings.open else game.fun_menu
+        menu.navigate(step)
+
     def handle_keyboard(self, event, game):
         if event.key == pygame.K_UP:
-            game.fun_menu.navigate(-1)
+            self._navigate(game, -1)
             return True
         if event.key == pygame.K_DOWN:
-            game.fun_menu.navigate(1)
+            self._navigate(game, 1)
             return True
         if event.key in (pygame.K_RETURN, pygame.K_SPACE):
             return self._start(game)
         if event.key in (pygame.K_ESCAPE, pygame.K_q):
-            game.stop_autoplay()
-            game.state = config.STATE_MENU
-            return True
+            return self._back(game)
         return False
 
     def handle_controller(self, event, game):
@@ -713,9 +726,7 @@ class FunStateHandler(StateHandler):
             if game.input_handler.is_controller_menu_confirm_pressed(event.button):
                 return self._start(game)
             if game.input_handler.is_controller_menu_cancel_pressed(event.button):
-                game.stop_autoplay()
-                game.state = config.STATE_MENU
-                return True
+                return self._back(game)
         now = time.monotonic()
         if now - self.last_navigation_time < 0.15:
             return False
@@ -725,7 +736,7 @@ class FunStateHandler(StateHandler):
         elif event.type == pygame.JOYAXISMOTION and event.axis in (1, 3) and abs(event.value) > config.CONTROLLER_DEADZONE:
             step = 1 if event.value > 0 else -1
         if step:
-            game.fun_menu.navigate(step)
+            self._navigate(game, step)
             self.last_navigation_time = now
             return True
         return False

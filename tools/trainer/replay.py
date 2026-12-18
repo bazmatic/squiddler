@@ -4,8 +4,7 @@ from pathlib import Path
 
 from tools.trainer.control import TrainerError, launch_process
 from tools.trainer.runs import RL_ROOT
-
-SPEEDS = (1.0, 0.5, 0.25)          # normal speed and slower
+from utils.replay import SPEEDS
 
 
 def _run_dir(root, run, iteration):

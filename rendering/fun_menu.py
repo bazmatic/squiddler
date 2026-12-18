@@ -17,6 +17,7 @@ FUN_ENTRIES = (
     FunEntry('Pilot fight: Rules vs Vibes', 'pilot_duel'),
     FunEntry('Flockers vs Wallcrawlers', 'team_battle'),
     FunEntry('Demo', 'demo'),
+    FunEntry('Recordings', 'recordings'),
 )
 
 

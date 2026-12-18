@@ -48,6 +48,7 @@ from rendering.competition_screens import CompetitionScreens
 from game_handlers.competition import Competition
 from rendering.level_select_menu import LevelSelectMenu
 from rendering.fun_menu import FunMenu
+from rendering.recordings import Recordings
 from rendering.how_to_play import HowToPlayMenu
 from rendering.level_editor import LevelEditor
 from rendering.duel_view import draw_duel
@@ -324,6 +325,7 @@ class Game:
         self.competition_screens = CompetitionScreens(screen)
         self.level_select_menu = LevelSelectMenu(screen, self.profile_manager)
         self.fun_menu = FunMenu(screen)
+        self.recordings = Recordings()
         self.how_to_play_menu = HowToPlayMenu(screen)
         self.level_editor = LevelEditor(self, screen)
         self.duel = None                 # the pilot fight or team battle in progress (STATE_DUEL)
@@ -902,6 +904,8 @@ class Game:
             self._start_autoplay()
         elif key == 'team_battle':
             self.start_team_battle()
+        elif key == 'recordings':
+            self.recordings.browse()
 
     # How a Rules hunter's pilot worker is made. None: a threaded one answering on the real clock. The lab sets an
     # instance attribute to give a synchronous worker on its own clock.
@@ -1136,6 +1140,9 @@ class Game:
                     handler = self.state_handler_registry.get_handler(self.state)
                     handler.handle_controller(event, self)
             elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_F8 and (self.state == config.STATE_PLAYING or self.recordings.recorder):
+                    self.recordings.toggle(self)
+                    continue
                 if event.key == pygame.K_h and self.state == config.STATE_PLAYING and _hunter_hotkey_enabled():
                     self._hotkey_summon_hunter()
                 # Handle splash screen input
@@ -1770,7 +1777,10 @@ class Game:
         elif self.state == config.STATE_COMPETITION_RESULT:
             self.competition_screens.draw_result(self.competition)
         elif self.state == config.STATE_FUN:
-            self.fun_menu.draw()
+            if self.recordings.open:
+                self.recordings.draw(self.fun_menu)
+            else:
+                self.fun_menu.draw()
         elif self.state == config.STATE_HOW_TO_PLAY:
             self.how_to_play_menu.draw()
         elif self.state == config.STATE_EDITOR:
@@ -1805,6 +1815,7 @@ class Game:
                 stats_override=self.race_summary
             )
         
+        self.recordings.overlay(self)
         pygame.display.flip()
     
     def _update_powerup_crystals(self, dt: float) -> None:
@@ -2097,6 +2108,8 @@ class Game:
 
 
         finally:
+            self.recordings.finish()
+            self.recordings.back()
             if self.duel is not None:
                 self.end_duel()
             self._close_hunter()

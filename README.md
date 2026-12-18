@@ -50,11 +50,20 @@ venv/bin/pip install -r requirements.txt
 | Fire | Space | B / R / ZR |
 | Next weapon | ↓ or S | A |
 | Restart level | R | Y |
+| Start / stop recording | F8 | Arm from Fun → Recordings |
 | Pause / quit | Esc | |
 
 A turn eases in, so a tap aims finely and holding swings you round; `controls.turnEaseFrames` in `config/settings.json` sets how long that takes (0 turns it off).
 
 A controller can be plugged in or unplugged at any time; the keyboard always works too. Keys and buttons can be remapped in **Settings**. Clear 24 designed levels, then keep going in an endless game. Each level awards up to five stars. [How to play](docs/gameplay.md) covers weapons, stars, walls and the rest.
+
+### Record and watch a game
+
+Choose **Fun → Recordings → Record next game**, then start playing as usual. You can also press **F8** during play to start or stop a clip. On some Mac keyboards use **Fn + F8**. The red REC indicator stays out of the saved video. Returning to the main menu or quitting the game normally also saves the recording.
+
+Open **Fun → Recordings** to watch saved games, newest first. Select **Playback speed** to cycle through normal, half and quarter speed. Press **Enter** or **Space** to play, pause or resume, and **Esc** to go back. Controller confirm and cancel work too. Watching a movie doesn't change your score or progress.
+
+Recordings are local MP4 files in **~/Squiddler/Recordings** (inside your home folder). The game captures its own picture at up to 30 fps and its sound effects. It doesn't record the desktop or microphone. You can share or delete the files from that folder.
 
 ## Develop
 

@@ -38,13 +38,15 @@ def test_fun_opens_the_list_with_the_pilot_fight_and_cancel_goes_back(game):
     to_fun(game)
     assert game.state == config.STATE_FUN
     assert [e.title for e in game.fun_menu.entries] == ['Pilot fight: Rules vs Vibes', 'Flockers vs Wallcrawlers',
-                                                         'Demo']
+                                                         'Demo', 'Recordings']
     assert game.fun_menu.selected_entry.key == 'pilot_duel'
     key(game, pygame.K_DOWN)
     key(game, pygame.K_DOWN)
     assert game.fun_menu.selected_entry.key == 'demo'
     key(game, pygame.K_DOWN)
-    assert game.fun_menu.selected_index == 2                      # stop at the last entry
+    assert game.fun_menu.selected_entry.key == 'recordings'
+    key(game, pygame.K_DOWN)
+    assert game.fun_menu.selected_index == 3                      # stop at the last entry
     key(game, pygame.K_ESCAPE)
     assert game.state == config.STATE_MENU
 
