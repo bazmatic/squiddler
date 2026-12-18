@@ -1161,3 +1161,17 @@ def test_a_run_that_starts_at_a_later_lesson_is_shown_demonstrations_of_that_les
     assert {c['stage'] for c in scenario.training_cases(0,40,1,bootstrap=True,curriculum=crawl)} == set(scenario.DEMONSTRATED)
     pursue = scenario.initial_curriculum(SimpleNamespace(inchworm_start_stage=10))
     assert {c['stage'] for c in scenario.training_cases(0,40,10,bootstrap=True,curriculum=pursue)} == set(scenario.DEMONSTRATED)   # no scripted pursuit: the usual set
+
+
+def test_a_worm_is_shown_the_nearest_prey_whatever_it_is_but_never_another_worm():
+    import creatures
+    from tests.creature_parts import encounter, target, world
+    worm = creatures.build('inchworm', (300., 300.), 1, None)
+    neighbour = creatures.build('inchworm', (300., 340.), 1, None)
+    jelly = creatures.build('aggressive', (300., 420.), 1, None)
+    enc = encounter(worm, neighbour, jelly, world_=world(ship=target((560., 300.))))
+
+    enc.step(0.0)      # spawn them without moving anything
+    assert adapter.visible_target(worm, enc) is jelly
+    jelly.active = False
+    assert adapter.visible_target(worm, enc) is enc.world.ship
