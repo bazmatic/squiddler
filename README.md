@@ -52,6 +52,8 @@ venv/bin/pip install -r requirements.txt
 | Restart level | R | Y |
 | Pause / quit | Esc | |
 
+A turn eases in, so a tap aims finely and holding swings you round; `controls.turnEaseFrames` in `config/settings.json` sets how long that takes (0 turns it off).
+
 A controller can be plugged in or unplugged at any time; the keyboard always works too. Keys and buttons can be remapped in **Settings**. Clear 24 designed levels, then keep going in an endless game. Each level awards up to five stars. [How to play](docs/gameplay.md) covers weapons, stars, walls and the rest.
 
 ## Develop

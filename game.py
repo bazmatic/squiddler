@@ -386,17 +386,18 @@ class Game:
         self.splash_screen = SplashScreenState(None, self.screen)  # State machine not needed for simple splash
         self.splash_screen.enter()
     
-    def _execute_ship_command(self, ship: Ship, command_type: CommandType) -> None:
+    def _execute_ship_command(self, ship: Ship, command_type: CommandType, turn_scale: float = 1.0) -> None:
         """Execute a command on a player's ship.
         
         Args:
             ship: The ship.
             command_type: The command type to execute.
+            turn_scale: The share of the ship's turn rate a rotation uses.
         """
         if command_type == CommandType.ROTATE_LEFT:
-            ship.rotate_left()
+            ship.rotate_left(turn_scale)
         elif command_type == CommandType.ROTATE_RIGHT:
-            ship.rotate_right()
+            ship.rotate_right(turn_scale)
         elif command_type == CommandType.APPLY_THRUST:
             ship.apply_thrust()
         elif command_type == CommandType.ACTIVATE_SHIELD:
@@ -1239,11 +1240,14 @@ class Game:
         
         # Execute movement commands on ship and record them
         # Down/S is handled above as cycling (or shielding in historical rules).
+        turn_scale = 1.0   # a pilot keeps the full rate it was trained on
+        if player.driver is None:
+            turn_scale = player.ease_turn((CommandType.ROTATE_RIGHT in commands) - (CommandType.ROTATE_LEFT in commands))
         for cmd in commands:
             if cmd == CommandType.ACTIVATE_SHIELD:
                 continue
-            self._execute_ship_command(player.ship, cmd)
-            player.recorder.record_command(cmd)
+            self._execute_ship_command(player.ship, cmd, turn_scale)
+            player.recorder.record_command(cmd, turn_scale)
         
         if fire_pressed:
             current_time = self.clock_ms()

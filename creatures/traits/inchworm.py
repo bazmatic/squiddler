@@ -28,6 +28,18 @@ def snapshot(c):
     c.worm_observation = p.observe()
 
 
+def prey_by_distance(c, enc):
+    """Everything an inchworm eats, nearest first: all that is alive except other inchworms, ships and hunters
+    included."""
+    from game_handlers.combat_targets import nearest_friendly
+    candidates = [t for t in getattr(enc.world, 'additional_targets', ()) if t.active]
+    candidates += [o for o in enc.roster.alive() if o is not c and o.type != 'inchworm']
+    usual = nearest_friendly(c, getattr(enc.world, 'ships', None) or enc.world.ship, enc.world.hunter)
+    if usual is not None:
+        candidates.append(usual)
+    return sorted(candidates, key=lambda t: (t.x-c.x)**2+(t.y-c.y)**2)
+
+
 class Inchworms(Trait):
     NAME = 'inchworms'
     LIVE = ('worm_prey', 'worm_physics', 'worm_driver')
@@ -152,16 +164,9 @@ class Inchworms(Trait):
 
     @staticmethod
     def _prey(c, p, enc):
-        """An inchworm eats everything alive except other inchworms, the player ship and hunters included: the
-        nearest of them that it can reach (in range, no wall between), else None."""
-        from game_handlers.combat_targets import nearest_friendly
-        candidates = [t for t in getattr(enc.world, 'additional_targets', ()) if t.active]
-        candidates += [o for o in enc.roster.alive() if o is not c and o.type != 'inchworm']
-        usual = nearest_friendly(c, enc.world.ship, enc.world.hunter)
-        if usual is not None:
-            candidates.append(usual)
+        """The nearest prey it can reach (in range, no wall between), else None."""
         centre, head = p.centre, p.head
-        for t in sorted(candidates, key=lambda t: (t.x-c.x)**2+(t.y-c.y)**2):
+        for t in prey_by_distance(c, enc):
             if math.dist(centre, t.get_pos()) <= p.length*7+t.radius and not wall_between(head, t.get_pos(), enc.maze):
                 return t
         return None

@@ -3,6 +3,7 @@ import math
 import zipfile
 import numpy as np
 
+from creatures.traits.inchworm import prey_by_distance
 from creatures.traits.rooted import wall_between
 from learning.policy import PolicySpec, RecurrentPolicy
 from physics.inchworm import InchwormCommand, MUSCLES
@@ -31,11 +32,13 @@ CRITIC_SIZE = len(FEATURES)  # No hidden world state is needed for these single-
 
 
 def visible_target(c, enc):
-    target = c.worm_prey if c.worm_prey is not None and c.worm_prey.active else enc.target_entity_for(c)
-    if (target is None or not target.active or math.dist(c.get_pos(), target.get_pos()) > SIGHT
-            or wall_between(c.worm_front, target.get_pos(), enc.maze)):
-        return None
-    return target
+    """The prey the brain is shown: what it holds, else the nearest in sight (within SIGHT, no wall between)."""
+    held = c.worm_prey if c.worm_prey is not None and c.worm_prey.active else None
+    for target in [held] if held is not None else prey_by_distance(c, enc):
+        if (target.active and math.dist(c.get_pos(), target.get_pos()) <= SIGHT
+                and not wall_between(c.worm_front, target.get_pos(), enc.maze)):
+            return target
+    return None
 
 
 def bend_signs(p):
