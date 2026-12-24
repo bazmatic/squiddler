@@ -34,6 +34,9 @@ jobs:
       - name: Start the macOS app headless
         if: runner.os == 'macOS'
         run: python tools/smoke_build.py dist/Squiddler.app/Contents/MacOS/Squiddler 12
+      - name: Check the macOS signature is still intact   # a broken one makes macOS call the download "damaged"
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 dist/Squiddler.app
       - name: Start the Windows build headless
         if: runner.os == 'Windows'
         run: python tools/smoke_build.py dist/Squiddler/Squiddler.exe 12
@@ -66,4 +69,4 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then tag="build-${GITHUB_SHA::7}"; fi
           gh release create "$tag" builds/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "Squiddler $tag" \
-            --notes "Unsigned builds of ${GITHUB_SHA::7}. macOS: Apple Silicon only, drag Squiddler.app to Applications and right-click > Open the first time. Windows: unzip the whole folder and run Squiddler.exe; SmartScreen may ask you to confirm. No Python is needed on either."
+            --notes "Unsigned builds of ${GITHUB_SHA::7}. macOS: Apple Silicon only, drag Squiddler.app to Applications and open it; the first time, macOS blocks it, so go to System Settings > Privacy & Security and choose Open Anyway. Windows: unzip the whole folder and run Squiddler.exe; SmartScreen may ask you to confirm. No Python is needed on either."

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 import sounds
+from player_data import player_data_path
 
 
 PLAYER_2 = ("human", "hunter")   # who flies the second ship: a person, or the Campaign Hunter
@@ -14,7 +15,7 @@ MULTIPLAYER_MODES = ("compete", "coop", "race")   # taking turns; flying as a te
 
 COMPETITION_LENGTHS = (1, 3, 5, 10, 20)   # how many levels a campaign Level competition lasts
 
-DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "player_settings.json"
+DEFAULT_SETTINGS_PATH = player_data_path("player_settings.json")
 
 
 class UserSettings:

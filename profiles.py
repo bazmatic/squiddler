@@ -8,8 +8,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from player_data import player_data_path
 
-DEFAULT_PROFILES_PATH = Path(__file__).resolve().parent / "profiles.json"
+
+DEFAULT_PROFILES_PATH = player_data_path("profiles.json")
 
 # Bests are stored by level number. Raise this when the levels change so that
 # records set on the old levels are not shown against the new ones.

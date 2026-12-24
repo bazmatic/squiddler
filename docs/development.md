@@ -97,7 +97,7 @@ See [tests/README.md](../tests/README.md).
 
 ## Building releases
 
-PyInstaller can't cross-compile, so GitHub builds both platforms: run **Build Squiddler** from the Actions tab, or push a `v*` tag. The workflow (`.github/workflows/build.yml`) builds on macOS (Apple Silicon) and Windows, starts each build headless to check it runs (`tools/smoke_build.py`), and drafts a release with both zips for you to publish.
+PyInstaller can't cross-compile, so GitHub builds both platforms: run **Build Squiddler** from the Actions tab, or push a `v*` tag. The workflow (`.github/workflows/build.yml`) builds on macOS (Apple Silicon) and Windows, starts each build headless to check it runs and contains no player files (`tools/smoke_build.py`), checks the macOS signature, and drafts a release with both zips for you to publish.
 
 To build locally for your own platform:
 
