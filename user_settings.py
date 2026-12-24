@@ -27,6 +27,7 @@ class UserSettings:
         self.multiplayer_mode = "compete"
         self.player2 = "human"
         self.competition_levels = 5
+        self.left_handed_controller = False
         self._load()
         sounds.set_muted(not self.sound)
 
@@ -46,13 +47,16 @@ class UserSettings:
             self.player2 = raw["player2"]
         if isinstance(raw, dict) and raw.get("competition_levels") in COMPETITION_LENGTHS:
             self.competition_levels = raw["competition_levels"]
+        if isinstance(raw, dict) and isinstance(raw.get("left_handed_controller"), bool):
+            self.left_handed_controller = raw["left_handed_controller"]
 
     def _save(self) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(json.dumps({"sound": self.sound, "multiplayer_mode": self.multiplayer_mode,
                                               "player2": self.player2,
-                                              "competition_levels": self.competition_levels}, indent=2))
+                                              "competition_levels": self.competition_levels,
+                                              "left_handed_controller": self.left_handed_controller}, indent=2))
         except OSError:
             pass
 
@@ -60,6 +64,11 @@ class UserSettings:
         """Turn all game sound on or off."""
         self.sound = on
         sounds.set_muted(not on)
+        self._save()
+
+    def set_left_handed_controller(self, on: bool) -> None:
+        """Swap the sides of a controller that fly and shoot, or put them back."""
+        self.left_handed_controller = on
         self._save()
 
     def set_multiplayer_mode(self, mode: str) -> None:

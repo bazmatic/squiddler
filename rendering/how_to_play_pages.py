@@ -3,7 +3,7 @@ from typing import List, NamedTuple
 
 import config
 from entities.powerup_crystal import PowerupCrystal
-from rendering.settings_menu import CONTROL_GROUPS
+from rendering.settings_menu import CONTROL_GROUPS, control_groups
 from weapons.catalog import CATALOG
 
 _AMMO_WEAPONS = ('twin_blaster', 'scattergun', 'railgun', 'seeker', 'inflator', 'grenade_launcher')
@@ -19,12 +19,12 @@ def _next_weapon_label(device: str) -> str:
     return next(label for label, action in rows if action == "Next weapon")
 
 
-def build_pages(controller: bool) -> List[Page]:
+def build_pages(controller: bool, left_handed: bool = False) -> List[Page]:
     """The four pages, with the controls shown for the keyboard or for a controller."""
     device = "CONTROLLER" if controller else "KEYBOARD"
     powerups = config.SETTINGS.powerups
     crystal_seconds = PowerupCrystal.LIFETIME_FRAMES / config.FPS
-    controls = [f"{label}: {action}" for label, action in dict(CONTROL_GROUPS)[device]]
+    controls = [f"{label}: {action}" for label, action in dict(control_groups(left_handed))[device]]
     return [
         Page("GOAL AND CONTROLS", [
             "Fly to the green exit portal before your power runs out.",

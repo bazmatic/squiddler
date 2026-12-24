@@ -13,6 +13,7 @@ from entities.command_recorder import CommandRecorder
 from scoring.system import ScoringSystem
 from maze.config import MazeComplexity
 from hunter.surroundings import GameSurroundings
+from input import InputHandler
 
 
 @pytest.fixture
@@ -20,6 +21,7 @@ def game(monkeypatch, tmp_path):
     pygame.init()
     pygame.display.set_mode((320,240))
     g = Game.__new__(Game)
+    g.input_handler = InputHandler()
     g.level = 1
     g.profile_manager = ProfileManager(tmp_path / "profiles.json")
     g.scoring = ScoringSystem()

@@ -29,6 +29,7 @@ from entities.powerup_crystal import PowerupCrystal
 from entities.jev_beacon import JevBeacon
 from entities.command_recorder import CommandRecorder, CommandType, RecorderRotation
 from input import InputHandler
+from input.controller_layout import RESTART, buttons_label
 from scoring.system import ScoringSystem
 from policies.exit import DEFAULT_EXIT_POLICY, ExitPolicy, ExitState, OpenAfterTime
 from scoring.par import par_seconds, route_cells
@@ -262,10 +263,10 @@ class Game:
         self.projectiles: List[Projectile] = []
         self.powerup_crystals: List[PowerupCrystal] = []
         self.sound_manager = SoundManager()  # Game-level sound manager for enemy destruction
-        self.input_handler = InputHandler()  # Handle keyboard input and map to commands
+        self.input_handler = InputHandler(self.user_settings)  # Handle keyboard input and map to commands
         self.restart_hints = {
             connected: render_hint_row(get_font(24), [(key, "Restart")])
-            for connected, key in ((False, "R"), (True, "R / Y"))
+            for connected, key in ((False, "R"), (True, buttons_label(RESTART)))
         }
         
         # Game handlers
@@ -763,6 +764,7 @@ class Game:
         pygame.event.clear(pygame.KEYUP)
         pygame.event.clear(pygame.JOYBUTTONDOWN)
         pygame.event.clear(pygame.JOYBUTTONUP)
+        self.input_handler.ignore_held_fire()
         
         # Track which keys were pressed when level started - we'll ignore these until released
         # Check AFTER clearing events to see if keys are still held
@@ -1198,7 +1200,7 @@ class Game:
                 CommandType.ROTATE_RIGHT
             )]
         
-        # Down/S (or controller A) advances once per press in inventory games.
+        # Down/S (or controller X/Y) advances once per press in inventory games.
         cycle_pressed = bool(
             (player.keyboard and (keys[pygame.K_DOWN] or keys[pygame.K_s] or keys[pygame.K_k]))
             or any(self.input_handler.is_controller_shield_pressed(index) for index in controllers))

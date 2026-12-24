@@ -40,10 +40,10 @@ class HowToPlayMenu:
     def page_count(self) -> int:
         return len(self.pages)
 
-    def refresh(self, controller: bool) -> None:
+    def refresh(self, controller: bool, left_handed: bool = False) -> None:
         """Open on the first page, showing the controls of the device in use."""
         self.controller = controller
-        self.pages = build_pages(controller)
+        self.pages = build_pages(controller, left_handed)
         self.page_index = 0
         self._laid_out = {}
 

@@ -262,7 +262,8 @@ def test_a_controller_opens_edits_and_saves_a_level(editor, monkeypatch):
     names = {0: 'a', 1: 'b', 2: 'x', 5: 'rightshoulder', 7: 'start'}
     held = [(0, 0)]
     monkeypatch.setattr(editor.game, 'input_handler', SimpleNamespace(
-        controller_button_name=names.get, held_direction=lambda: held[0]), raising=False)
+        controller_button_name=names.get, held_direction=lambda: held[0], ignore_held_fire=lambda: None),
+        raising=False)
 
     def button(name):
         editor.handle_controller(pygame.event.Event(

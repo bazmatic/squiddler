@@ -344,10 +344,10 @@ class TestSettingsScreen:
         assert all(screen.get_rect().contains(rect) for rect in panels + settings)
 
     def test_every_mapping_fits_inside_its_panel(self, screen, tmp_path):
-        from rendering.settings_menu import CONTROL_GROUPS, SettingsMenu
+        from rendering.settings_menu import SettingsMenu, control_groups
         menu = SettingsMenu(screen, self.settings(tmp_path))
         pad = menu._scaled(36)
-        for rect, (_, mappings) in zip(menu.layout()['panels'], CONTROL_GROUPS):
+        for rect, (_, mappings) in zip(menu.layout()['panels'] * 2, control_groups(False) + control_groups(True)):
             for key_text, action_text in mappings:
                 needed = menu.row_font.size(key_text)[0] + menu.row_font.size(action_text)[0] + menu._scaled(28) + 40
                 assert needed <= rect.width - pad * 2

@@ -4,16 +4,28 @@ This module provides the InputHandler class that processes keyboard and controll
 input and maps them to game commands without side effects.
 """
 
+import re
+
 import pygame
 from pygame._sdl2 import controller as sdl_controller
 from typing import Dict, List, Optional, Tuple
 from entities.command_recorder import CommandType
 import config
+from input.controller_layout import FIRE, NEXT_WEAPON, PAUSE, RESTART, THRUST, buttons_for
 
 # SDL's D-pad names, as the hat values pygame reports (y is +1 for up)
 _DPAD_HATS = {'dpup': (0, 1), 'dpdown': (0, -1), 'dpleft': (-1, 0), 'dpright': (1, 0)}
+# Where SDL finds a control on a pad: button 'b3', axis 'a4' (perhaps half of it, '+a4', or inverted, 'a4~'), hat 'h0.1'
+_RAW_CONTROL = re.compile(r'([+-]?)([abh])(\d+)(?:\.(\d+))?(~?)')
+_HAT_BITS = dict(zip((1, 4, 8, 2), _DPAD_HATS.values()))     # SDL's bit for each hat direction
+
 # The common raw layout, for pads SDL can't name
 _FALLBACK_BUTTON_NAMES = {0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'leftshoulder', 5: 'rightshoulder', 6: 'back', 7: 'start'}
+_FALLBACK_MAPPING = {
+    **{name: f'b{button}' for button, name in _FALLBACK_BUTTON_NAMES.items()},
+    'leftx': 'a0', 'rightx': 'a2', 'lefttrigger': 'a4', 'righttrigger': 'a5',
+    'dpup': 'h0.1', 'dpright': 'h0.2', 'dpdown': 'h0.4', 'dpleft': 'h0.8',
+}
 
 
 def menu_direction(event: 'pygame.event.Event') -> Tuple[int, int]:
@@ -37,8 +49,13 @@ class InputHandler:
         controllers: List of active pygame joystick objects.
     """
     
-    def __init__(self):
-        """Initialize input handler with key mappings and controller support."""
+    def __init__(self, settings=None):
+        """Initialize input handler with key mappings and controller support.
+
+        Args:
+            settings: The player's UserSettings, read for the left-handed controller layout; None for the standard one.
+        """
+        self.settings = settings
         # Map key combinations to command types
         # Each entry maps a tuple of key codes to a CommandType
         self.key_mappings = {
@@ -50,7 +67,8 @@ class InputHandler:
         
         # Track active controllers
         self.controllers: List[pygame.joystick.Joystick] = []
-        self._button_names_cache: Dict[int, Dict[int, str]] = {}
+        self._mapping_cache: Dict[int, Dict[str, str]] = {}
+        self._fire_held: set = set()       # controllers whose fire button must be let go before it fires
         self._initialize_controllers()
     
     def _initialize_controllers(self) -> None:
@@ -62,6 +80,23 @@ class InputHandler:
             joystick.init()
             self.controllers.append(joystick)
     
+    def _sdl_mapping(self, controller) -> Dict[str, str]:
+        """SDL's name for each control ('a', 'dpup', 'lefttrigger', ...) -> where it is on this pad ('b0', 'h0.1', 'a4').
+
+        Empty when SDL doesn't recognise the pad.
+        """
+        instance_id = controller.get_instance_id()
+        if instance_id not in self._mapping_cache:
+            mapping = {}
+            try:
+                if not sdl_controller.get_init():
+                    sdl_controller.init()
+                mapping = sdl_controller.Controller.from_joystick(controller).get_mapping()
+            except (pygame.error, TypeError):
+                pass  # not a pad SDL can describe
+            self._mapping_cache[instance_id] = mapping
+        return self._mapping_cache[instance_id]
+
     def _button_names(self) -> Dict[int, str]:
         """Raw button number -> SDL's standard name ('a', 'start', 'dpup', ...) for the first controller.
 
@@ -69,20 +104,31 @@ class InputHandler:
         """
         if not self.controllers:
             return {}
-        joystick = self.controllers[0]
-        instance_id = joystick.get_instance_id()
-        if instance_id not in self._button_names_cache:
-            names = {}
-            try:
-                if not sdl_controller.get_init():
-                    sdl_controller.init()
-                mapping = sdl_controller.Controller.from_joystick(joystick).get_mapping()
-                names = {int(raw[1:]): name for name, raw in mapping.items()
-                         if raw.startswith('b') and raw[1:].isdigit()}
-            except (pygame.error, TypeError):
-                pass  # not a pad SDL can describe
-            self._button_names_cache[instance_id] = names
-        return self._button_names_cache[instance_id]
+        return {int(raw[1:]): name for name, raw in self._sdl_mapping(self.controllers[0]).items()
+                if raw.startswith('b') and raw[1:].isdigit()}
+
+    def _control_value(self, controller, name: str) -> float:
+        """How far a named control is pushed: 0 or 1 for a button, -1 to 1 for an axis, 0 if the pad hasn't got it."""
+        mapping = self._sdl_mapping(controller) or _FALLBACK_MAPPING
+        match = _RAW_CONTROL.fullmatch(mapping.get(name, ''))
+        if match is None:
+            return 0.0
+        half, kind, index, hat_bit, inverted = match.groups()
+        index = int(index)
+        if kind == 'b':
+            return float(index < controller.get_numbuttons() and bool(controller.get_button(index)))
+        if kind == 'h':
+            dx, dy = _HAT_BITS[int(hat_bit)]
+            x, y = controller.get_hat(index) if index < controller.get_numhats() else (0, 0)
+            return float(x * dx + y * dy > 0)
+        value = controller.get_axis(index) if index < controller.get_numaxes() else 0.0
+        return -value if bool(inverted) != (half == '-') else value
+
+    def _is_doing(self, controller, job: str) -> bool:
+        """Whether any of the buttons for a flight job is down."""
+        left_handed = bool(self.settings and self.settings.left_handed_controller)
+        return any(self._control_value(controller, name) > config.CONTROLLER_TRIGGER_THRESHOLD
+                   for name in buttons_for(job, left_handed))
 
     def dpad_button_as_hat(self, event: 'pygame.event.Event') -> 'pygame.event.Event':
         """Turn a D-pad press from a pad that reports its D-pad as buttons into the hat event menus listen for."""
@@ -169,43 +215,18 @@ class InputHandler:
         if controller is None:
             return commands
         
-        # Get number of axes and buttons
-        num_axes = controller.get_numaxes()
-        num_buttons = controller.get_numbuttons()
-        
-        # Process rotation from analog sticks
-        # Left stick X-axis (axis 0) or right stick X-axis (axis 2)
-        left_stick_x = controller.get_axis(0) if num_axes > 0 else 0.0
-        right_stick_x = controller.get_axis(2) if num_axes > 2 else 0.0
-        
-        # Use whichever stick has input above deadzone (prioritize left stick if both have input)
-        stick_x = 0.0
-        if abs(left_stick_x) > config.CONTROLLER_DEADZONE:
-            stick_x = left_stick_x
-        elif abs(right_stick_x) > config.CONTROLLER_DEADZONE:
-            stick_x = right_stick_x
-        
-        if abs(stick_x) > config.CONTROLLER_DEADZONE:
-            if stick_x < 0:
-                commands.append(CommandType.ROTATE_LEFT)
-            elif stick_x > 0:
-                commands.append(CommandType.ROTATE_RIGHT)
-        
-        # Process thrust: L button (button 4) OR ZL (left trigger/axis 5)
-        thrust_active = False
-        if num_buttons >= 5:
-            if controller.get_button(4):  # L button
-                thrust_active = True
-        
-        if not thrust_active and num_axes >= 6:
-            left_trigger = controller.get_axis(5)
-            # Triggers may range from -1.0 to 1.0 (unpressed to pressed)
-            # or 0.0 to 1.0 (unpressed to pressed)
-            # Check for positive values above threshold
-            if left_trigger > config.CONTROLLER_TRIGGER_THRESHOLD:
-                thrust_active = True
-        
-        if thrust_active:
+        # Either stick turns the ship (the left one wins if both are pushed), and so does the D-pad
+        turn = self._control_value(controller, 'dpright') - self._control_value(controller, 'dpleft')
+        for stick in ('rightx', 'leftx'):
+            value = self._control_value(controller, stick)
+            if abs(value) > config.CONTROLLER_DEADZONE:
+                turn = value
+        if turn < 0:
+            commands.append(CommandType.ROTATE_LEFT)
+        elif turn > 0:
+            commands.append(CommandType.ROTATE_RIGHT)
+
+        if self._is_doing(controller, THRUST):
             commands.append(CommandType.APPLY_THRUST)
         
         return commands
@@ -237,145 +258,40 @@ class InputHandler:
         return commands
     
     def is_controller_fire_pressed(self, index: int = 0) -> bool:
-        """Check if controller fire button is pressed.
-        
-        Returns:
-            True if fire button is pressed, False otherwise.
-        """
+        """Whether any of a controller's fire buttons is down, and wasn't already down at ignore_held_fire()."""
         controller = self._controller_at(index)
         if controller is None:
             return False
-        num_axes = controller.get_numaxes()
-        num_buttons = controller.get_numbuttons()
-        
-        # Fire: B button (button 1) OR R button (button 5) OR ZR (right trigger/axis 4)
-        if num_buttons >= 2:
-            if controller.get_button(1):  # B button
-                return True
-        
-        if num_buttons >= 6:
-            if controller.get_button(5):  # R button
-                return True
-        
-        if num_axes >= 5:
-            right_trigger = controller.get_axis(4)
-            # Triggers may range from -1.0 to 1.0 (unpressed to pressed)
-            # or 0.0 to 1.0 (unpressed to pressed)
-            # Check for positive values above threshold
-            if right_trigger > config.CONTROLLER_TRIGGER_THRESHOLD:
-                return True
-        
-        return False
+        if not self._is_doing(controller, FIRE):
+            self._fire_held.discard(controller.get_instance_id())
+            return False
+        return controller.get_instance_id() not in self._fire_held
+
+    def ignore_held_fire(self) -> None:
+        """Play is starting or resuming: a fire button still down from choosing a menu item must be let go first."""
+        self._fire_held = {controller.get_instance_id() for controller in self.controllers
+                           if self._is_doing(controller, FIRE)}
     
     def is_controller_shield_pressed(self, index: int = 0) -> bool:
-        """Check if controller shield button is pressed.
-        
-        Returns:
-            True if shield button is pressed, False otherwise.
-        """
+        """Whether any of a controller's next-weapon buttons (the shield, in games without an inventory) is down."""
         controller = self._controller_at(index)
-        if controller is None:
-            return False
-        num_buttons = controller.get_numbuttons()
-        
-        # Shield: A button (button 0)
-        if num_buttons > 0:
-            if controller.get_button(0):  # A button
-                return True
-        
-        return False
+        return controller is not None and self._is_doing(controller, NEXT_WEAPON)
     
     def is_controller_menu_confirm_pressed(self, button: int) -> bool:
-        """Check if controller confirm button was pressed.
-        
-        Args:
-            button: Button ID that was pressed.
-            
-        Returns:
-            True if confirm button (A or Start) was pressed, False otherwise.
-        """
-        if not self.controllers:
-            return False
-        
-        names = self._button_names()
-        if names:
-            return names.get(button) in ('a', 'start')
+        """A or Start chooses the selected menu item."""
+        return self.controller_button_name(button) in ('a', 'start')
 
-        controller = self.controllers[0]
-        num_buttons = controller.get_numbuttons()
-        
-        # Confirm: A button (button 0) or Start button (button 7, typical for Xbox/PlayStation)
-        if button == 0:  # A button
-            return True
-        
-        if num_buttons > 7:
-            if button == 7:  # Start button
-                return True
-        
-        return False
-    
     def is_controller_menu_cancel_pressed(self, button: int) -> bool:
-        """Check if controller cancel button was pressed.
-        
-        Args:
-            button: Button ID that was pressed.
-            
-        Returns:
-            True if cancel button (B or Back) was pressed, False otherwise.
-        """
-        if not self.controllers:
-            return False
-        
-        names = self._button_names()
-        if names:
-            return names.get(button) in ('b', 'back')
+        """B or Back leaves a menu."""
+        return self.controller_button_name(button) in ('b', 'back')
 
-        controller = self.controllers[0]
-        num_buttons = controller.get_numbuttons()
-        
-        # Cancel: B button (button 1) or Back button (button 6, typical for Xbox/PlayStation)
-        if button == 1:  # B button
-            return True
-        
-        if num_buttons > 6:
-            if button == 6:  # Back button
-                return True
-        
-        return False
-    
     def is_controller_restart_pressed(self, button: int) -> bool:
-        """Y (button 3) retries the current level."""
-        names = self._button_names()
-        if names:
-            return names.get(button) == 'y'
-        return bool(self.controllers) and button == 3
+        """Back (- on Nintendo pads) retries the current level."""
+        return self.controller_button_name(button) in buttons_for(RESTART)
 
     def is_controller_quit_pressed(self, button: int) -> bool:
-        """Check if controller quit button was pressed.
-        
-        Args:
-            button: Button ID that was pressed.
-            
-        Returns:
-            True if quit button (X) was pressed, False otherwise.
-        """
-        if not self.controllers:
-            return False
-        
-        names = self._button_names()
-        if names:
-            return names.get(button) == 'x'
-
-        # Exclude squeeze/grip buttons (typically buttons 6+)
-        # These should not trigger any actions
-        if button >= 6:
-            return False
-        
-        # Quit: X button (button 2) only
-        if button == 2:  # X button
-            return True
-        
-        return False
+        """Start (+ on Nintendo pads) pauses play and asks whether to quit; pressed again, it resumes."""
+        return self.controller_button_name(button) in buttons_for(PAUSE)
     
     def get_controller_menu_navigation(self) -> Optional[str]:
         """Get controller menu navigation direction.
