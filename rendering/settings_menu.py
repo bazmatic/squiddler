@@ -1,9 +1,10 @@
 """Settings screen: the player's options, then the key and button mappings, kept off the main menu."""
 
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Tuple
 
 import pygame
 import config
+from input.controller_layout import JOBS, buttons_label
 from rendering.fonts import get_font
 from rendering.menu_components import (
     AnimatedBackground, TEXT_DIM, TEXT_LABEL, advance_pulse, build_menu_backdrop, ButtonSet, build_panel, menu_scale, selection_text_color,
@@ -11,22 +12,24 @@ from rendering.menu_components import (
 )
 from user_settings import UserSettings
 
-CONTROL_GROUPS: List[Tuple[str, List[Tuple[str, str]]]] = [
-    ("KEYBOARD", [
-        ("ARROWS / WASD", "Move"),
-        ("SPACE", "Fire"),
-        ("DOWN / S", "Next weapon"),
-        ("ESC", "Quit level"),
-        ("R", "Restart level"),
-    ]),
-    ("CONTROLLER", [
-        ("STICKS", "Move"),
-        ("R / ZR / B", "Fire"),
-        ("A", "Next weapon"),
-        ("L / ZL", "Thrust"),
-        ("Y", "Restart level"),
-    ]),
-]
+def control_groups(left_handed: bool = False) -> List[Tuple[str, List[Tuple[str, str]]]]:
+    """What each device's keys and buttons do: (device, [(keys, action), ...])."""
+    return [
+        ("KEYBOARD", [
+            ("ARROWS / WASD", "Move"),
+            ("SPACE", "Fire"),
+            ("DOWN / S", "Next weapon"),
+            ("ESC", "Quit level"),
+            ("R", "Restart level"),
+        ]),
+        ("CONTROLLER", [
+            ("STICKS / D-PAD", "Turn"),
+            *((buttons_label(job, left_handed), job) for job in JOBS),
+        ]),
+    ]
+
+
+CONTROL_GROUPS = control_groups()
 
 ON_TEXT = (150, 255, 200)
 OFF_TEXT = (255, 130, 150)
@@ -56,7 +59,9 @@ class SettingsMenu:
         """
         self.screen = screen
         self.settings = settings
-        self.rows = [SettingRow("SOUND", lambda: settings.sound, settings.set_sound)]
+        self.rows = [SettingRow("SOUND", lambda: settings.sound, settings.set_sound),
+                     SettingRow("LEFT-HANDED CONTROLLER", lambda: settings.left_handed_controller,
+                                settings.set_left_handed_controller)]
         self.selected_index = 0
         self.phase = 0.0
         self.scale = menu_scale()
@@ -69,7 +74,7 @@ class SettingsMenu:
             ("ENTER / A", "Change"), ("ESC / B", "Back")
         ])
         self.buttons = ButtonSet(self.row_font)
-        self._panels: Optional[List[pygame.Surface]] = None
+        self._panels: Dict[bool, List[pygame.Surface]] = {}       # by whether the controller is left-handed
 
     def _scaled(self, value: float) -> int:
         """Scale a reference-layout length to the current screen size."""
@@ -148,10 +153,11 @@ class SettingsMenu:
     def draw(self) -> None:
         """Draw the settings screen."""
         layout = self.layout()
-        if self._panels is None:
-            self._panels = [
+        left_handed = self.settings.left_handed_controller
+        if left_handed not in self._panels:
+            self._panels[left_handed] = [
                 self._render_panel(rect.size, name, mappings)
-                for rect, (name, mappings) in zip(layout['panels'], CONTROL_GROUPS)
+                for rect, (name, mappings) in zip(layout['panels'], control_groups(left_handed))
             ]
 
         self.screen.blit(self.backdrop, (0, 0))
@@ -160,6 +166,6 @@ class SettingsMenu:
         for i, (row, rect) in enumerate(zip(self.rows, layout['settings'])):
             blend = self.buttons.draw(self.screen, i, rect, i == self.selected_index, self.phase)
             self.screen.blit(self._render_setting(rect.size, row, blend), rect)
-        for panel, rect in zip(self._panels, layout['panels']):
+        for panel, rect in zip(self._panels[left_handed], layout['panels']):
             self.screen.blit(panel, rect)
         self.screen.blit(self.hints, layout['hints'])

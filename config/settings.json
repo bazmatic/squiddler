@@ -189,7 +189,7 @@
     "shootBlipDuration": 0.05
   },
   "controller": {
-    "deadzone": 0.05,
+    "deadzone": 0.2,
     "triggerThreshold": 0.3
   },
   "powerups": {

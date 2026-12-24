@@ -99,7 +99,7 @@ class MenuStateHandler(StateHandler):
                 elif selected_option == "MULTIPLAYER":
                     game.open_multiplayer()
                 elif selected_option == "HOW TO PLAY":
-                    game.how_to_play_menu.refresh(True)
+                    game.how_to_play_menu.refresh(True, game.user_settings.left_handed_controller)
                     game.state = config.STATE_HOW_TO_PLAY
                 elif selected_option == "FUN":
                     game.fun_menu.refresh()
@@ -496,20 +496,17 @@ class QuitConfirmStateHandler(StateHandler):
             game.running = False
             return True
         elif event.key in (pygame.K_n, pygame.K_ESCAPE):
-            game.state = config.STATE_PLAYING
-            game.reset_quit_confirmation_selection()
-            return True
+            return self._resume(game)
         return False
     
     def handle_controller(self, event: 'pygame.event.Event', game: 'Game') -> bool:
         """Handle controller events in quit confirm state."""
         if event.type == pygame.JOYBUTTONDOWN:
+            if (game.input_handler.is_controller_quit_pressed(event.button)     # the button that paused also resumes
+                    or game.input_handler.is_controller_menu_cancel_pressed(event.button)):
+                return self._resume(game)
             if game.input_handler.is_controller_menu_confirm_pressed(event.button):
                 return self._apply_quit_selection(game)
-            if game.input_handler.is_controller_menu_cancel_pressed(event.button):
-                game.state = config.STATE_PLAYING
-                game.reset_quit_confirmation_selection()
-                return True
             return False
         # D-pad or stick, any direction: up/left picks the first choice, down/right the second
         dx, dy = menu_direction(event)
@@ -529,7 +526,13 @@ class QuitConfirmStateHandler(StateHandler):
             game.state = config.STATE_MENU
             game.reset_scoring_to_profile_state()
         else:
-            game.state = config.STATE_PLAYING
+            return self._resume(game)
+        game.reset_quit_confirmation_selection()
+        return True
+
+    def _resume(self, game: 'Game') -> bool:
+        game.state = config.STATE_PLAYING
+        game.input_handler.ignore_held_fire()
         game.reset_quit_confirmation_selection()
         return True
 

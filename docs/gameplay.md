@@ -24,11 +24,11 @@ Reaching the exit gives one star for each goal you met. A level you don't finish
 - Par is worked out when the level starts: the shortest route flown at half top speed, plus time for each enemy and crystal. The settings are the `game.par*` keys in `config/settings.json`. The clock starts at your first move.
 - During play, the stars you'd earn by exiting now are shown above the level number. A chime plays when a goal is met or lost.
 
-A score is still kept (100 per level, less time, collisions, shots and fuel, plus kill bonuses), but stars decide your rating. **LEVELS** on the main menu lets you replay any unlocked level to improve your best stars, score and time without affecting your progress. Press **R** (controller **Y**) to restart a level at once.
+A score is still kept (100 per level, less time, collisions, shots and fuel, plus kill bonuses), but stars decide your rating. **LEVELS** on the main menu lets you replay any unlocked level to improve your best stars, score and time without affecting your progress. Press **R** (controller **−** or **Back**) to restart a level at once.
 
 ## Weapons
 
-Your basic gun has unlimited ammo. Destroyed enemies can drop a weapon crystal. Fly near it to pull it in; touching it adds the weapon and selects it. **Down / S** (controller **A**) cycles through your loaded weapons. Crystals vanish after six seconds, and every level starts with only the basic gun.
+Your basic gun has unlimited ammo. Destroyed enemies can drop a weapon crystal. Fly near it to pull it in; touching it adds the weapon and selects it. **Down / S** (controller **X** or **Y**) cycles through your loaded weapons. Crystals vanish after six seconds, and every level starts with only the basic gun.
 
 | Weapon | Behaviour | Ammo per pickup |
 |---|---|---:|

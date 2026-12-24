@@ -80,22 +80,22 @@ def test_power_out_can_be_skipped_and_never_records_a_clear(game, monkeypatch, s
 
 
 @pytest.mark.parametrize("power_out", [False, True])
-def test_controller_y_restarts_and_controls_explain_it(game, power_out):
+def test_controller_back_restarts_and_controls_explain_it(game, power_out):
     from rendering.settings_menu import CONTROL_GROUPS
     game.input_handler.controllers = [Mock(get_numbuttons=lambda: 12)]
-    assert game.input_handler.is_controller_restart_pressed(3)
-    assert not game.input_handler.is_controller_restart_pressed(2)
+    assert game.input_handler.is_controller_restart_pressed(6)
+    assert not game.input_handler.is_controller_restart_pressed(3)
     game.state = config.STATE_PLAYING
     game.start_level()
     old_ship = game.ship
     game.game_over_active = game.game_frozen = power_out
     pygame.event.clear()
-    pygame.event.post(pygame.event.Event(pygame.JOYBUTTONDOWN, button=3))
+    pygame.event.post(pygame.event.Event(pygame.JOYBUTTONDOWN, button=6))
     game.handle_events()
     assert game.ship is not old_ship
     groups = dict(CONTROL_GROUPS)
     assert ('R', 'Restart level') in groups['KEYBOARD']
-    assert ('Y', 'Restart level') in groups['CONTROLLER']
+    assert ('BACK / -', 'Restart level') in groups['CONTROLLER']
 
 
 def test_replay_records_bests_without_changing_progress_then_continues(game):

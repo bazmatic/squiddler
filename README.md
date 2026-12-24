@@ -47,17 +47,19 @@ venv/bin/pip install -r requirements.txt
 
 | Action | Keyboard | Controller |
 |---|---|---|
-| Rotate | ← → or A D | Left stick |
-| Thrust | ↑ or W | L / ZL |
-| Fire | Space | B / R / ZR |
-| Next weapon | ↓ or S | A |
-| Restart level | R | Y |
+| Rotate | ← → or A D | Either stick, D-pad ← → |
+| Thrust | ↑ or W | L, ZL or D-pad ↑ |
+| Fire | Space | R, ZR, A or B |
+| Next weapon | ↓ or S | X, Y or D-pad ↓ |
+| Restart level | R | − (Back) |
 | Start / stop recording | F8 | Arm from Fun → Recordings |
-| Pause / quit | Esc | |
+| Pause / quit | Esc | + (Start) |
+
+On a controller, one hand flies and the other shoots. **Settings → Left-handed controller** swaps the sides: R and ZR thrust; L, ZL and D-pad ↑ fire. A and B always fire. L/R and ZL/ZR are LB/RB and LT/RT on Xbox controllers, L1/R1 and L2/R2 on PlayStation. Left-handed keys work too: J and L rotate, I thrusts and K changes weapon.
 
 A turn eases in, so a tap aims finely and holding swings you round; `controls.turnEaseFrames` in `config/settings.json` sets how long that takes (0 turns it off).
 
-A controller can be plugged in or unplugged at any time; the keyboard always works too. Keys and buttons can be remapped in **Settings**. Clear 24 designed levels, then keep going in an endless game. Each level awards up to five stars. [How to play](docs/gameplay.md) covers weapons, stars, walls and the rest.
+A controller can be plugged in or unplugged at any time; the keyboard always works too. Clear 24 designed levels, then keep going in an endless game. Each level awards up to five stars. [How to play](docs/gameplay.md) covers weapons, stars, walls and the rest.
 
 ### Record and watch a game
 
