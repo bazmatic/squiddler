@@ -29,7 +29,9 @@ There are also **Vibers**, ships flown by a neural pilot, plus a supporting cast
 
 ## Play
 
-**Download** the macOS (Apple Silicon) or Windows build from the [Releases page](https://github.com/bazmatic/astrovoid/releases), unzip it and run `Squiddler`. On macOS the first launch may need right-click → **Open**, because the app isn't signed.
+**Download** the macOS (Apple Silicon) or Windows build from the [Releases page](https://github.com/bazmatic/astrovoid/releases), unzip it and run `Squiddler`. macOS blocks the first launch because the app isn't notarised: go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+The downloaded game keeps your profiles and settings in the **Squiddler** folder inside your home folder, so they survive updates.
 
 **Or run from source** (Python 3.10–3.13; 3.13 is recommended):
 
